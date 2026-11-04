@@ -29,7 +29,7 @@ function harness(exchange = "upbit") {
 test("four exchange public subscriptions deliver binary/text books immediately",()=>{
   for(const exchange of ["upbit","bithumb","coinone","korbit"]){
     const h=harness(exchange), socket=h.sockets[0];socket.open();socket.message(h.frame(),exchange==="upbit")
-    assert.equal(h.books.at(-1).bid,"100");assert.equal(h.books.at(-1).asks[0].quantity,"600")
+    assert.equal(h.books.at(-1).timestamp,h.now()/1000);assert.equal(h.books.at(-1).bid,"100");assert.equal(h.books.at(-1).asks[0].quantity,"600")
     captures.push({exchange,category:"public",api:"orderbook",method:"WEBSOCKET",endpoint:socket.url,parameters:socket.sent[0],state:"PASSED",response:h.frame()})
     h.close();assert.equal(h.timers.size,0)
   }
@@ -65,5 +65,12 @@ test("mismatched market, out-of-order and invalid books cannot replace current p
   s.message({...h.frame(),code:"KRW-BTC"});assert.equal(h.books.at(-1),good)
   s.message({...h.frame(),timestamp:h.now()-1});assert.equal(h.books.at(-1),good)
   s.message({...h.frame(),orderbook_units:[{bid_price:200,ask_price:100,bid_size:1,ask_size:1}]});assert.equal(h.books.at(-1),good);assert.equal(h.statuses.at(-1),"FAILED")
+  h.close()
+})
+
+ test("past exchange snapshot time is preserved separately from local receipt",()=>{
+  const h=harness(),s=h.sockets[0];s.open();s.message({...h.frame(),timestamp:h.now()-45000})
+  assert.equal(h.books.at(-1).timestamp,h.now()/1000-45)
+  assert.equal(h.books.at(-1).received_at,h.now()/1000)
   h.close()
 })

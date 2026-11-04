@@ -45,14 +45,14 @@ export function subscribeBrowserOrderbook(exchange, ticker, onBook, {
         const book = parseExchangeOrderbook(exchange, data)
         if (!book || book.market !== `KRW-${ticker}`) return
         if (!book.bids.length || !book.asks.length || book.bids[0].price > book.asks[0].price) throw new Error("INVALID_BOOK")
-        // Browser wall clocks can differ from the exchange. Display freshness is
-        // receive-based; execution uses the independent server feed and its strict clock checks.
+        // Preserve exchange and local receipt times separately; the consumer owns
+        // quote-age policy. Execution uses its independent server feed.
         if (book.timestamp < lastTimestamp) return
         lastTimestamp = book.timestamp
         cancel(first)
         const level = row => ({ price: String(row.price), quantity: String(row.quantity) })
         onBook({ bid: String(book.bids[0].price), ask: String(book.asks[0].price),
-          bids: book.bids.slice(0, 10).map(level), asks: book.asks.slice(0, 10).map(level), received_at: now() / 1000 })
+          bids: book.bids.slice(0, 10).map(level), asks: book.asks.slice(0, 10).map(level), timestamp: book.timestamp / 1000, received_at: now() / 1000 })
         onStatus("HEALTHY")
         // Quiet markets retain their last book. Connection health is determined
         // by transport close/error and supported heartbeats, never quote age.
