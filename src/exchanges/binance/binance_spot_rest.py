@@ -10,11 +10,17 @@ from urllib.parse import urlencode
 import requests
 
 from src.core.credentials import CredentialError, CredentialSource, load_credentials
+from src.exchanges.arbitrage_timeout import deadline_timeout
 from src.exchanges.binance.binance_futures_rest import _parse_simple_yaml_mapping
 
 
 class BinanceSpotRestError(Exception):
     """Raised when a Binance Spot REST API request fails."""
+
+    def __init__(self, message: str, *, status_code=None, code=None):
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
 
 
 class BinanceSpotRest:
@@ -144,7 +150,7 @@ class BinanceSpotRest:
             method=method,
             url=f"{self.api_url}{path}",
             params=params,
-            timeout=self.timeout_seconds,
+            timeout=deadline_timeout(self.timeout_seconds, getattr(self, "request_deadline", None)),
         )
         try:
             payload = response.json()
@@ -152,7 +158,8 @@ class BinanceSpotRest:
             payload = {"raw": response.text}
         if not response.ok:
             raise BinanceSpotRestError(
-                f"{method} {path} failed (status={response.status_code}): {payload}"
+                f"{method} {path} failed (status={response.status_code}): {payload}",
+                status_code=response.status_code, code=payload.get("code") if isinstance(payload, dict) else None,
             )
         return payload
 
@@ -182,7 +189,7 @@ class BinanceSpotRest:
                 url=f"{self.api_url}{path}",
                 headers={"X-MBX-APIKEY": self.api_key},
                 params=self._signed_params(params),
-                timeout=self.timeout_seconds,
+                timeout=deadline_timeout(self.timeout_seconds, getattr(self, "request_deadline", None)),
             )
             try:
                 payload = response.json()
@@ -202,7 +209,8 @@ class BinanceSpotRest:
                 self._sync_server_time_offset()
                 continue
             raise BinanceSpotRestError(
-                f"{method} {path} failed (status={response.status_code}): {payload}"
+                f"{method} {path} failed (status={response.status_code}): {payload}",
+                status_code=response.status_code, code=error_code,
             )
 
         raise BinanceSpotRestError(f"{method} {path} failed: unknown retry state")
@@ -214,6 +222,34 @@ class BinanceSpotRest:
             params={"omitZeroBalances": "true" if omit_zero_balances else None},
         )
         return data if isinstance(data, dict) else {"data": data}
+
+    def get_api_restrictions(self) -> dict[str, Any]:
+        return self._request_signed("GET", "/sapi/v1/account/apiRestrictions")
+
+    def get_symbol_info(self, symbol: str) -> dict[str, Any]:
+        return self._request_public("GET", "/api/v3/exchangeInfo", params={"symbol": symbol})
+
+    def get_book_ticker(self, symbol: str) -> dict[str, Any]:
+        return self._request_public("GET", "/api/v3/ticker/bookTicker", params={"symbol": symbol})
+
+    def market_buy_quote(self, symbol: str, quote_amount: str, *, client_order_id: str) -> dict[str, Any]:
+        return self._request_signed("POST", "/api/v3/order", params={"symbol": symbol, "side": "BUY",
+            "type": "MARKET", "quoteOrderQty": quote_amount, "newClientOrderId": client_order_id,
+            "newOrderRespType": "FULL"})
+
+    def get_spot_order(self, symbol: str, *, client_order_id: str) -> dict[str, Any]:
+        return self._request_signed("GET", "/api/v3/order", params={"symbol": symbol, "origClientOrderId": client_order_id})
+
+    def get_order_trades(self, symbol: str, order_id: int | str) -> list[dict[str, Any]]:
+        return self._request_signed("GET", "/api/v3/myTrades", params={"symbol": symbol, "orderId": order_id, "limit": 1000})
+
+    def user_universal_transfer(self, *, transfer_type: str, asset: str, amount: str) -> dict[str, Any]:
+        return self._request_signed("POST", "/sapi/v1/asset/transfer", params={"type": transfer_type, "asset": asset, "amount": amount})
+
+    def list_user_transfer_history(self, *, transfer_type: str, start_time: int, end_time: int,
+                                   current: int = 1, size: int = 100) -> dict[str, Any]:
+        return self._request_signed("GET", "/sapi/v1/asset/transfer", params={"type": transfer_type,
+            "startTime": start_time, "endTime": end_time, "current": current, "size": size})
 
     def get_balances(self, *, omit_zero_balances: bool = True) -> list[dict[str, Any]]:
         data = self.get_account(omit_zero_balances=omit_zero_balances)

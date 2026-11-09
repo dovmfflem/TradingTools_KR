@@ -1,5 +1,6 @@
 """Validate finite requests timeouts without dropping urllib3 total budgets."""
 import math
+import time
 from urllib3.util import Timeout
 
 
@@ -39,3 +40,20 @@ def after_signing(timeout, elapsed):
     probe.start_connect()
     return Timeout(total=remaining, connect=min(timeout.connect_timeout, remaining),
                    read=min(probe.read_timeout, remaining))
+
+
+def deadline_timeout(value, deadline=None):
+    """Recheck an optional monotonic deadline before every transport attempt."""
+    if deadline is None:
+        return value
+    remaining = deadline-time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("REQUEST_DEADLINE_EXCEEDED")
+    timeout = bounded_timeout(value)
+    if isinstance(timeout, Timeout):
+        probe = timeout.clone()
+        probe.start_connect()
+        total = min(remaining, timeout.total) if timeout.total is not None else remaining
+        return Timeout(total=total, connect=min(timeout.connect_timeout, total), read=min(probe.read_timeout, total))
+    connect, read = timeout if isinstance(timeout, tuple) else (timeout, timeout)
+    return Timeout(total=remaining, connect=min(connect, remaining), read=min(read, remaining))

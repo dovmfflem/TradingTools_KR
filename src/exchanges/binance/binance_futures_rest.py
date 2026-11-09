@@ -11,11 +11,17 @@ from urllib.parse import urlencode
 import requests
 
 from src.core.credentials import CredentialError, CredentialSource, load_credentials
+from src.exchanges.arbitrage_timeout import deadline_timeout
 from src.core.event_constants import EXCHANGE_BINANCE_FUTURES, SOURCE_ORDERBOOK
 
 
 class BinanceFuturesRestError(Exception):
     """Raised when a Binance Futures REST API request fails."""
+
+    def __init__(self, message: str, *, status_code=None, code=None):
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
 
 
 def _strip_comment(line: str) -> str:
@@ -232,7 +238,7 @@ class BinanceFuturesRest:
             method=method,
             url=url,
             params=params,
-            timeout=self.timeout_seconds,
+            timeout=deadline_timeout(self.timeout_seconds, getattr(self, "request_deadline", None)),
         )
 
         try:
@@ -242,7 +248,8 @@ class BinanceFuturesRest:
 
         if not response.ok:
             raise BinanceFuturesRestError(
-                f"{method} {path} failed (status={response.status_code}): {payload}"
+                f"{method} {path} failed (status={response.status_code}): {payload}",
+                status_code=response.status_code, code=payload.get("code") if isinstance(payload, dict) else None,
             )
 
         return payload
@@ -260,7 +267,7 @@ class BinanceFuturesRest:
             url=url,
             headers={"X-MBX-APIKEY": self.api_key},
             params=params,
-            timeout=self.timeout_seconds,
+            timeout=deadline_timeout(self.timeout_seconds, getattr(self, "request_deadline", None)),
         )
 
         try:
@@ -270,7 +277,8 @@ class BinanceFuturesRest:
 
         if not response.ok:
             raise BinanceFuturesRestError(
-                f"{method} {path} failed (status={response.status_code}): {payload}"
+                f"{method} {path} failed (status={response.status_code}): {payload}",
+                status_code=response.status_code, code=payload.get("code") if isinstance(payload, dict) else None,
             )
 
         return payload
@@ -292,7 +300,7 @@ class BinanceFuturesRest:
                 url=url,
                 headers={"X-MBX-APIKEY": self.api_key},
                 params=signed,
-                timeout=self.timeout_seconds,
+                timeout=deadline_timeout(self.timeout_seconds, getattr(self, "request_deadline", None)),
             )
 
             try:
@@ -323,7 +331,8 @@ class BinanceFuturesRest:
                 continue
 
             raise BinanceFuturesRestError(
-                f"{method} {path} failed (status={response.status_code}): {payload}"
+                f"{method} {path} failed (status={response.status_code}): {payload}",
+                status_code=response.status_code, code=error_code,
             )
 
         raise BinanceFuturesRestError(f"{method} {path} failed: unknown retry state")
@@ -529,6 +538,27 @@ class BinanceFuturesRest:
             params={"symbol": symbol, "orderId": int(order_id)},
         )
         return data if isinstance(data, dict) else {"data": data}
+
+    def get_bnb_burn(self) -> dict[str, Any]:
+        return self._request_signed("GET", "/fapi/v1/feeBurn")
+
+    def get_spot_book_ticker(self, symbol: str) -> dict[str, Any]:
+        from .binance_spot_rest import BinanceSpotRest
+        client = BinanceSpotRest(api_key=self.api_key, secret_key=self.secret_key, timeout_seconds=self.timeout_seconds)
+        client.request_deadline = getattr(self, "request_deadline", None)
+        try:
+            return client.get_book_ticker(symbol)
+        finally:
+            client._session.close()
+
+    def set_bnb_burn(self, enabled: bool) -> dict[str, Any]:
+        if type(enabled) is not bool:
+            raise ValueError("enabled must be boolean")
+        return self._request_signed("POST", "/fapi/v1/feeBurn", params={"feeBurn": "true" if enabled else "false"})
+
+    def get_commission_income(self, *, start_time: int, end_time: int, page: int = 1, limit: int = 1000) -> list[dict[str, Any]]:
+        return self._request_signed("GET", "/fapi/v1/income", params={"incomeType": "COMMISSION", "startTime": start_time,
+            "endTime": end_time, "page": page, "limit": limit})
 
     def get_balances(self) -> list[dict[str, Any]]:
         data = self._request_signed("GET", "/fapi/v3/balance")
