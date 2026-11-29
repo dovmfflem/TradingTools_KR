@@ -52,3 +52,15 @@ test("no undocumented application heartbeat on DigitalX or Binance", () => {
     assert.equal(h.sent.length, 0)
   }
 })
+
+test("Bybit linear sends JSON ping every 20s and rejects missing pong", () => {
+  const h = fixture("bybit")
+  h.fire(20_000)
+  assert.deepEqual(JSON.parse(h.sent[0]), { op: "ping" })
+  assert.equal(h.heartbeat.receive({ op: "ping", ret_msg: "pong", success: true }), true)
+  assert.equal(h.jobs.size, 1)
+  h.fire(20_000)
+  h.fire(20_000)
+  assert.deepEqual(h.failures, ["PUBLIC_STREAM_PONG_TIMED_OUT"])
+  assert.equal(h.jobs.size, 0)
+})

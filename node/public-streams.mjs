@@ -64,6 +64,16 @@ export function createPublicSocket(exchangeId, {
     // Preserve the existing runner/display depth5 feed, not the depth20 API-exchange feed.
     url = `wss://fstream.binance.com/stream?streams=${streams.join("/")}`
   }
+  return connectSocket(url, { WebSocketImpl, setTimeoutImpl, clearTimeoutImpl })
+}
+
+export function createBybitLinearSocket(options) {
+  return connectSocket("wss://stream.bybit.com/v5/public/linear", options)
+}
+
+function connectSocket(url, {
+  WebSocketImpl = globalThis.WebSocket, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout,
+} = {}) {
   const socket = new WebSocketImpl(url)
   socket.tradingToolsState = "RUNNING"
   const close = socket.close.bind(socket)
@@ -137,14 +147,15 @@ export function spotDepthSubscription(exchange, codes) {
 }
 
 // Top-of-book quotes only: do not fabricate quantities for the full-depth parser.
-export function spotDepthQuote(exchange, payload) {
+export function spotDepthQuote(exchange, payload, { includeSizes = false } = {}) {
   requireSpotExchange(exchange)
   if (exchange === "coinone" || exchange === "korbit") {
     const book = parseExchangeOrderbook(exchange, payload)
     if (!book || !/^KRW-[A-Z0-9]{1,20}$/.test(book.market)) return null
     const bid = book.bids[0]?.price, ask = book.asks[0]?.price
     if (!Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask <= 0 || bid > ask) return null
-    return { symbol: book.market.slice(4), bid, ask }
+    return { symbol: book.market.slice(4), bid, ask,
+      ...(includeSizes ? { bidSize: book.bids[0].quantity, askSize: book.asks[0].quantity } : {}) }
   }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null
   const type = payload.type ?? payload.ty
@@ -159,5 +170,7 @@ export function spotDepthQuote(exchange, payload) {
   if (![bidValue, askValue].every(value => typeof value === "number" || typeof value === "string")) return null
   const bid = Number(bidValue), ask = Number(askValue)
   if (!Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask <= 0 || bid > ask) return null
-  return { symbol: code.slice(4), bid, ask }
+  return { symbol: code.slice(4), bid, ask, ...(includeSizes ? {
+    bidSize: Number(unit.bid_size ?? unit.bs), askSize: Number(unit.ask_size ?? unit.as),
+  } : {}) }
 }

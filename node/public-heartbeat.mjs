@@ -4,8 +4,8 @@
 export function startPublicHeartbeat(exchange, socket, {
   later = setTimeout, cancel = clearTimeout, onFailure = () => {},
 } = {}) {
-  const supported = ["upbit", "bithumb", "coinone"].includes(exchange)
-  const interval = exchange === "coinone" ? 60_000 : 30_000
+  const supported = ["upbit", "bithumb", "coinone", "bybit"].includes(exchange)
+  const interval = exchange === "coinone" ? 60_000 : exchange === "bybit" ? 20_000 : 30_000
   let tick = null, deadline = null, stopped = false
   const stop = () => {
     stopped = true
@@ -20,7 +20,8 @@ export function startPublicHeartbeat(exchange, socket, {
       if (stopped || socket.readyState !== 1) return
       deadline = later(() => fail("PUBLIC_STREAM_PONG_TIMED_OUT"), 20_000)
       deadline?.unref?.()
-      try { socket.send(exchange === "coinone" ? JSON.stringify({ request_type: "PING" }) : "PING") }
+      try { socket.send(exchange === "coinone" ? JSON.stringify({ request_type: "PING" })
+        : exchange === "bybit" ? JSON.stringify({ op: "ping" }) : "PING") }
       catch { fail("PUBLIC_STREAM_PING_FAILED"); return }
       schedule()
     }, interval)
@@ -29,7 +30,8 @@ export function startPublicHeartbeat(exchange, socket, {
   if (supported) schedule()
   return { stop, receive(message) {
     if (stopped || !supported) return false
-    const pong = exchange === "coinone" ? message?.response_type === "PONG" : message?.status === "UP"
+    const pong = exchange === "coinone" ? message?.response_type === "PONG" : exchange === "bybit"
+      ? message?.op === "pong" || (message?.op === "ping" && message?.ret_msg === "pong") : message?.status === "UP"
     if (pong && deadline !== null) { cancel(deadline); deadline = null }
     return pong
   } }
