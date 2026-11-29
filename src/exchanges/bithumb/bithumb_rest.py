@@ -777,6 +777,13 @@ class BithumbRest(ExchangeResponseMixin):
     def list_wallet_statuses(self) -> Any:
         return self._request("GET", "/v1/status/wallet")
 
+    def list_public_asset_statuses(self) -> dict[str, Any]:
+        """Asset-level deposit/withdrawal flags without signing a request."""
+        payload = self._public_request("GET", "/public/assetsstatus/ALL")
+        if not isinstance(payload, dict) or payload.get("status") != "0000" or not isinstance(payload.get("data"), dict):
+            raise BithumbRestError("bithumb", "INVALID_ASSET_STATUS_RESPONSE")
+        return payload["data"]
+
     def get_withdraw_chance(self, *, currency: str, net_type: str | None = None) -> dict[str, Any]:
         _required_wallet_text(currency=currency, net_type=net_type)
         data = self._request(

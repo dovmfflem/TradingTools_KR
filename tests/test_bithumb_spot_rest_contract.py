@@ -8,6 +8,19 @@ from src.exchanges.spot_trading import BithumbSpot
 
 
 class BithumbSpotRestTests(unittest.TestCase):
+    def test_public_withdrawal_flags_use_unsigned_bulk_endpoint(self):
+        response = requests.Response()
+        response.status_code = 200
+        response._content = b'{"status":"0000","data":{"BTC":{"withdrawal_status":1}}}'
+        self.client._session.request = Mock(return_value=response)
+        self.assertEqual(self.client.list_public_asset_statuses(), {"BTC": {"withdrawal_status": 1}})
+        self.client._session.request.assert_called_once_with(
+            method="GET", url="https://api.bithumb.com/public/assetsstatus/ALL",
+            headers={"accept": "application/json"}, params=None, timeout=3, allow_redirects=False)
+        response._content = b'{"status":"5100","data":{}}'
+        with self.assertRaisesRegex(RuntimeError, "INVALID_ASSET_STATUS_RESPONSE"):
+            self.client.list_public_asset_statuses()
+
     def setUp(self):
         self.client = BithumbRest("fixture-key", "fixture-secret", timeout_seconds=3)
         self.addCleanup(self.client._session.close)
