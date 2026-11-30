@@ -1,11 +1,16 @@
-import { createBybitLinearSocket, createPublicSocket, spotDepthQuote, spotDepthSubscriptions } from "./public-streams.mjs"
+import { createBinanceFuturesMarketSocket, createBybitLinearSocket, createPublicSocket, spotDepthQuote, spotDepthSubscriptions } from "./public-streams.mjs"
+import { parseLastPrice, tickerSubscriptions } from "./ticker-protocol.mjs"
 import { startPublicHeartbeat } from "./public-heartbeat.mjs"
 
 export function bestQuoteSubscriptions(exchange, symbols) {
   if (!Array.isArray(symbols) || symbols.length === 0 || symbols.length > 600 ||
       symbols.some(symbol => !/^[A-Z0-9]{1,20}$/.test(symbol))) throw new Error("INVALID_QUOTE_SYMBOLS")
-  if (exchange === "binance") return [{ method: "SUBSCRIBE", id: 1,
-    params: symbols.map(s => s.toLowerCase() + "usdt@bookTicker") }]
+  if (exchange === "binance") {
+    const frames = []
+    for (let i = 0; i < symbols.length; i += 100) frames.push({ method: "SUBSCRIBE", id: frames.length + 1,
+      params: symbols.slice(i, i + 100).map(s => s.toLowerCase() + "usdt@bookTicker") })
+    return frames
+  }
   if (exchange === "bybit") return [{ op: "subscribe", args: symbols.map(s => "orderbook.1." + s + "USDT") }]
   return spotDepthSubscriptions(exchange, symbols.map(s => "KRW-" + s))
 }
@@ -41,13 +46,24 @@ export function parseBestQuote(exchange, message, receivedAt) {
 
 // One public socket, no credentials, Origin override or internal reconnect.
 // Bound connection setup (10s), first quote / idle data (45s) and subscription pacing.
-export function openBestQuoteStream(exchange, symbols, { onQuote, onFailure }, {
+export function openBestQuoteStream(exchange, symbols, callbacks, options) {
+  return openMarketStream(exchange, symbols, callbacks, bestQuoteSubscriptions, parseBestQuote, options)
+}
+
+export function openTickerStream(exchange, symbols, callbacks, options) {
+  const previous = exchange === "bybit" ? new Map() : undefined
+  return openMarketStream(exchange, symbols, callbacks, tickerSubscriptions,
+    (venue, message, received) => parseLastPrice(venue, message, received, previous), options,
+    exchange === "binance" ? createBinanceFuturesMarketSocket : undefined)
+}
+
+function openMarketStream(exchange, symbols, { onQuote, onFailure }, subscriptions, parse, {
   now = Date.now, later = setTimeout, cancel = clearTimeout, WebSocketImpl = globalThis.WebSocket,
-} = {}) {
-  const frames = bestQuoteSubscriptions(exchange, symbols)
+} = {}, socketFactory) {
+  const frames = subscriptions(exchange, symbols)
   const allowed = new Set(symbols)
   const options = { WebSocketImpl, setTimeoutImpl: later, clearTimeoutImpl: cancel }
-  const socket = exchange === "bybit" ? createBybitLinearSocket(options)
+  const socket = socketFactory ? socketFactory(options) : exchange === "bybit" ? createBybitLinearSocket(options)
     : createPublicSocket(exchange === "binance" ? "binance_futures" : exchange, options)
   socket.binaryType = "arraybuffer"
   const decoder = new TextDecoder()
@@ -96,7 +112,7 @@ export function openBestQuoteStream(exchange, symbols, { onQuote, onFailure }, {
     if (message?.error || message?.code && exchange === "binance" || message?.success === false ||
         ["error", "fail"].includes(message?.status) || message?.response_type === "ERROR") return fail("QUOTE_SUBSCRIBE_REJECTED")
     const received = now()
-    const quote = parseBestQuote(exchange, message, received)
+    const quote = parse(exchange, message, received)
     if (quote && allowed.has(quote.symbol)) {
       lastData = received
       onQuote(quote)

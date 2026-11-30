@@ -71,6 +71,10 @@ export function createBybitLinearSocket(options) {
   return connectSocket("wss://stream.bybit.com/v5/public/linear", options)
 }
 
+export function createBinanceFuturesMarketSocket(options) {
+  return connectSocket("wss://fstream.binance.com/market/stream", options)
+}
+
 function connectSocket(url, {
   WebSocketImpl = globalThis.WebSocket, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout,
 } = {}) {
