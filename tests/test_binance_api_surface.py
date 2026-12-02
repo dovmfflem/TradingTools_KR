@@ -9,6 +9,17 @@ from src.exchanges.binance.binance_spot_rest import BinanceSpotRest
 
 
 class BinanceApiSurfaceTest(unittest.TestCase):
+    def test_all_futures_24h_tickers_use_public_endpoint(self) -> None:
+        client = BinanceFuturesRest(api_key="fixture", secret_key="fixture")
+        self.addCleanup(client._session.close)
+        rows = [{"symbol": "BTCUSDT", "lastPrice": "100", "quoteVolume": "1000"}]
+        client._request_public = Mock(return_value=rows)
+        self.assertEqual(client.get_24h_tickers(), rows)
+        client._request_public.assert_called_once_with("GET", "/fapi/v1/ticker/24hr")
+        client._request_public.return_value = {}
+        with self.assertRaisesRegex(Exception, "Invalid 24h ticker response"):
+            client.get_24h_tickers()
+
     def test_futures_open_orders_optional_symbol_preserves_named_call(self) -> None:
         client = BinanceFuturesRest(api_key="fixture", secret_key="fixture")
         client._request_signed = Mock(return_value=[{"orderId": "fixture"}])

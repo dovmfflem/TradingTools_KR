@@ -174,6 +174,11 @@ class ArbitrageSpotAdapter:
             return self._native.get_best_quotes(tickers)
         return self.get_orderbooks(tickers)
 
+    def list_public_tickers(self) -> list[dict[str, Any]]:
+        if not self._native:
+            raise ValueError("USE_EXCHANGE_TICKER_METHOD")
+        return self._native.list_public_tickers()
+
     def list_trading_pairs(self, *, is_details: bool = False) -> list[dict[str, Any]]:
         if self._native:
             return self._native.list_trading_pairs(is_details=is_details)

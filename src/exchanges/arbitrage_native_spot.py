@@ -289,6 +289,11 @@ class NativeArbitrageSpot:
             book[side] = [{"price": float(r["price"]), "qty": float(r["qty"])} for r in book[side]]
         return book
 
+    def list_public_tickers(self):
+        if self.exchange == "coinone":
+            return _rows(self.client.list_tickers(quote_currency="KRW")["tickers"])
+        return _rows(self.client.request("GET", "/v2/tickers", private=False))
+
     def get_best_quotes(self, tickers):
         """One public all-ticker read, then filter up to 599 KRW markets.
 
@@ -303,10 +308,7 @@ class NativeArbitrageSpot:
             if isinstance(t, str) and re.fullmatch(r"[A-Za-z0-9]{1,20}", t.strip()) else t)
             for t in tickers))
         wanted, found = set(markets), {}
-        if self.exchange == "coinone":
-            rows = _rows(self.client.list_tickers(quote_currency="KRW")["tickers"])
-        else:
-            rows = _rows(self.client.request("GET", "/v2/tickers", private=False))
+        rows = self.list_public_tickers()
         for row in rows:
             if self.exchange == "coinone":
                 market = f'{row.get("quote_currency", "")}-{row.get("target_currency", "")}'.upper()
