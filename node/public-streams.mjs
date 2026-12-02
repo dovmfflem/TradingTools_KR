@@ -2,6 +2,7 @@
 // The owner manages subscription acknowledgement, heartbeat, reconnection and cleanup.
 // Each socket handshake has a 10s deadline; this entry point never retries.
 import { parseExchangeOrderbook } from "./orderbook-protocol.mjs"
+import { additionalTickerExchanges } from "./perpetual-tickers.mjs"
 
 // Web Crypto keeps this public-only entry point usable in browsers as well as Node.
 const randomUUID = () => globalThis.crypto.randomUUID()
@@ -73,6 +74,10 @@ export function createBybitLinearSocket(options) {
 
 export function createBinanceFuturesMarketSocket(options) {
   return connectSocket("wss://fstream.binance.com/market/stream", options)
+}
+
+export function createPublicPerpetualSocket(exchange, options) {
+  return connectSocket(additionalTickerExchanges[exchange], options)
 }
 
 function connectSocket(url, {

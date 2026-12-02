@@ -1,5 +1,6 @@
-import { createBinanceFuturesMarketSocket, createBybitLinearSocket, createPublicSocket, spotDepthQuote, spotDepthSubscriptions } from "./public-streams.mjs"
+import { createBinanceFuturesMarketSocket, createBybitLinearSocket, createPublicPerpetualSocket, createPublicSocket, spotDepthQuote, spotDepthSubscriptions } from "./public-streams.mjs"
 import { parseLastPrice, tickerSubscriptions } from "./ticker-protocol.mjs"
+import { additionalTickerExchanges, perpetualEvents, perpetualSubscriptions } from "./perpetual-tickers.mjs"
 import { startPublicHeartbeat } from "./public-heartbeat.mjs"
 
 export function bestQuoteSubscriptions(exchange, symbols) {
@@ -51,6 +52,10 @@ export function openBestQuoteStream(exchange, symbols, callbacks, options) {
 }
 
 export function openTickerStream(exchange, symbols, callbacks, options) {
+  if (Object.hasOwn(additionalTickerExchanges, exchange)) {
+    return openMarketStream(exchange, symbols, callbacks, perpetualSubscriptions, perpetualEvents, options,
+      options => createPublicPerpetualSocket(exchange, options))
+  }
   const previous = exchange === "bybit" ? new Map() : undefined
   return openMarketStream(exchange, symbols, callbacks, tickerSubscriptions,
     (venue, message, received) => parseLastPrice(venue, message, received, previous), options,
@@ -60,7 +65,7 @@ export function openTickerStream(exchange, symbols, callbacks, options) {
 function openMarketStream(exchange, symbols, { onQuote, onFailure }, subscriptions, parse, {
   now = Date.now, later = setTimeout, cancel = clearTimeout, WebSocketImpl = globalThis.WebSocket,
 } = {}, socketFactory) {
-  const frames = subscriptions(exchange, symbols)
+  const frames = subscriptions(exchange, symbols, now)
   const allowed = new Set(symbols)
   const options = { WebSocketImpl, setTimeoutImpl: later, clearTimeoutImpl: cancel }
   const socket = socketFactory ? socketFactory(options) : exchange === "bybit" ? createBybitLinearSocket(options)
@@ -94,7 +99,7 @@ function openMarketStream(exchange, symbols, { onQuote, onFailure }, subscriptio
   function sendNext() {
     if (stopped) return
     try { socket.send(JSON.stringify(frames[index++])) } catch { return fail("QUOTE_SUBSCRIBE_FAILED") }
-    if (index < frames.length) sendTimer = later(sendNext, 50)
+    if (index < frames.length) sendTimer = later(sendNext, exchange === "bitget" ? 150 : 50)
   }
   socket.addEventListener("open", () => {
     if (stopped) return
@@ -106,14 +111,17 @@ function openMarketStream(exchange, symbols, { onQuote, onFailure }, subscriptio
   socket.addEventListener("message", ({ data }) => {
     if (stopped) return
     let message
-    try { message = JSON.parse(typeof data === "string" ? data : decoder.decode(data)) }
+    const payload = typeof data === "string" ? data : decoder.decode(data)
+    if (payload === "pong" && heartbeat?.receive(payload)) return
+    try { message = JSON.parse(payload) }
     catch { return fail("QUOTE_FRAME_INVALID") }
     if (heartbeat?.receive(message)) return
-    if (message?.error || message?.code && exchange === "binance" || message?.success === false ||
+    if (message?.error || message?.event === "error" || message?.code && exchange === "binance" || message?.success === false ||
         ["error", "fail"].includes(message?.status) || message?.response_type === "ERROR") return fail("QUOTE_SUBSCRIBE_REJECTED")
     const received = now()
-    const quote = parse(exchange, message, received)
-    if (quote && allowed.has(quote.symbol)) {
+    const parsed = parse(exchange, message, received)
+    for (const quote of Array.isArray(parsed) ? parsed : parsed ? [parsed] : []) {
+      if (!allowed.has(quote.symbol)) continue
       lastData = received
       onQuote(quote)
     }
