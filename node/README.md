@@ -24,3 +24,9 @@ its handshake timer. `CONNECTED` only means transport open, not verified data.
 The application migration tests exercise endpoints, subscription payloads,
 timeouts and consumer cleanup. Saved results are documented in the parent repo's
 `docs/tradingtools-api-migration.md`.
+
+`public-orderbook-rest.mjs` exports `fetchPublicOrderbook(exchange, ticker,
+quoteCurrency, { signal })` for a single public snapshot across the same six
+products. It normalizes up to 15 levels per side with the shared order book
+parser, uses a 5s deadline, and leaves retries and stream handoff to the caller.
+Offline endpoint and response fixtures live in `tests/public-orderbook-rest.test.mjs`.
