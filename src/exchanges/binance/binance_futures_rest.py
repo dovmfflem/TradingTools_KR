@@ -290,6 +290,7 @@ class BinanceFuturesRest:
         *,
         params: dict[str, Any] | None = None,
         ignore_error_codes: set[int] | None = None,
+        retry_timestamp_error: bool = True,
     ) -> Any:
         url = f"{self.api_url}{path}"
 
@@ -326,7 +327,7 @@ class BinanceFuturesRest:
             ):
                 return payload
 
-            if error_code == -1021 and attempt == 0:
+            if error_code == -1021 and attempt == 0 and retry_timestamp_error:
                 self._sync_server_time_offset()
                 continue
 
@@ -592,6 +593,13 @@ class BinanceFuturesRest:
         if isinstance(data, dict) and isinstance(data.get("data"), list):
             return [item for item in data["data"] if isinstance(item, dict)]
         return []
+
+    def get_position_adl_quantiles(self, ticker: str | None = None) -> list[dict[str, Any]]:
+        params = {"symbol": _to_symbol(ticker)} if ticker else None
+        data = self._request_signed("GET", "/fapi/v1/adlQuantile", params=params, retry_timestamp_error=False)
+        if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
+            raise BinanceFuturesRestError("Invalid position ADL quantile response")
+        return data
 
     def get_premium_index(self, ticker: str | None = None) -> list[dict[str, Any]]:
         params = None
