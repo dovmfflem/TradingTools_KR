@@ -24,6 +24,10 @@ class BinanceFuturesRestError(Exception):
         self.code = code
 
 
+class BinanceAdlResponseError(BinanceFuturesRestError):
+    """An ADL response did not match the requested position data."""
+
+
 def _strip_comment(line: str) -> str:
     in_single = False
     in_double = False
@@ -595,10 +599,13 @@ class BinanceFuturesRest:
         return []
 
     def get_position_adl_quantiles(self, ticker: str | None = None) -> list[dict[str, Any]]:
-        params = {"symbol": _to_symbol(ticker)} if ticker else None
+        symbol = _to_symbol(ticker) if ticker else None
+        params = {"symbol": symbol} if symbol else None
         data = self._request_signed("GET", "/fapi/v1/adlQuantile", params=params, retry_timestamp_error=False)
+        if isinstance(data, dict) and symbol and data.get("symbol") == symbol and isinstance(data.get("adlQuantile"), dict):
+            data = [data]
         if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
-            raise BinanceFuturesRestError("Invalid position ADL quantile response")
+            raise BinanceAdlResponseError("Invalid position ADL quantile response")
         return data
 
     def get_premium_index(self, ticker: str | None = None) -> list[dict[str, Any]]:
