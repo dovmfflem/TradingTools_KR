@@ -781,6 +781,7 @@ class UpbitMyOrder:
         tickers: list[str] | None = None,
         *,
         format_type: str = "DEFAULT",
+        include_assets: bool = False,
     ) -> None:
         codes: list[str] = []
         if tickers:
@@ -790,7 +791,7 @@ class UpbitMyOrder:
         if tickers is not None:
             req["codes"] = codes
 
-        self.send_request([req], format_type=format_type)
+        self.send_request([req, {"type": "myAsset"}] if include_assets else [req], format_type=format_type)
 
     def subscribe_my_asset(self, *, format_type: str = "DEFAULT") -> None:
         self.send_request([{"type": "myAsset"}], format_type=format_type)

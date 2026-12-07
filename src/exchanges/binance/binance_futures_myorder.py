@@ -16,7 +16,7 @@ except ModuleNotFoundError:
 
 
 class BinanceFuturesMyOrder:
-    WS_BASE_URL = "wss://fstream.binance.com/ws"
+    WS_BASE_URL = "wss://fstream.binance.com/private/ws"
 
     def __init__(
         self,
@@ -28,6 +28,7 @@ class BinanceFuturesMyOrder:
         reconnect_delay_seconds: float = 1.0,
         event_queue: queue.Queue[dict[str, Any]] | None = None,
         on_event: Any | None = None,
+        delete_listen_key: bool = True,
     ) -> None:
         if websocket is None:
             raise RuntimeError("websocket-client is required. install: pip install websocket-client")
@@ -39,6 +40,7 @@ class BinanceFuturesMyOrder:
         self.reconnect_delay_seconds = reconnect_delay_seconds
         self.event_queue = event_queue
         self.on_event = on_event
+        self.delete_listen_key = delete_listen_key
 
         self._listen_key: str | None = None
         self._ws: Any | None = None
@@ -53,11 +55,14 @@ class BinanceFuturesMyOrder:
         return cls(rest)
 
     def connect(self) -> None:
+        self._stop_event.clear()
+        self._connect()
+
+    def _connect(self) -> None:
         with self._lock:
-            if self._ws is not None:
+            if self._ws is not None or self._stop_event.is_set():
                 return
 
-            self._stop_event.clear()
             self._listen_key = self.rest_client.create_listen_key()
             ws_url = f"{self.ws_base_url}/{self._listen_key}"
             ws_module = websocket
@@ -113,6 +118,8 @@ class BinanceFuturesMyOrder:
 
         if isinstance(raw, bytes):
             raw = raw.decode("utf-8", errors="replace")
+        if raw is None or raw == "":
+            raise ConnectionError("Binance Futures user stream closed")
         if not isinstance(raw, str):
             return None
 
@@ -138,7 +145,7 @@ class BinanceFuturesMyOrder:
     def _close_listen_key(self) -> None:
         listen_key = self._listen_key
         self._listen_key = None
-        if not listen_key:
+        if not listen_key or not self.delete_listen_key:
             return
         try:
             _ = self.rest_client.close_listen_key(listen_key)
@@ -167,10 +174,14 @@ class BinanceFuturesMyOrder:
             while not self._stop_event.is_set():
                 try:
                     if self._ws is None:
-                        self.connect()
+                        self._connect()
+                    if self._stop_event.is_set():
+                        break
                     msg = self.recv_once()
                     if msg is None:
                         continue
+                    if isinstance(msg, dict) and msg.get("e") == "listenKeyExpired":
+                        raise ConnectionError("Binance Futures user stream expired")
                     self._emit_event(msg)
                     if callable(on_message):
                         on_message(msg)
