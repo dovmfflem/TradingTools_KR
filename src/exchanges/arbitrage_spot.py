@@ -156,7 +156,7 @@ class ArbitrageSpotAdapter:
         """Existing exact Policy; reads rules/fees, never rounds or submits."""
         if self._native:
             return self._native.get_trading_policy(ticker)
-        raise ValueError("USE_EXISTING_SPOT_POLICY_FOR_LEGACY_EXCHANGE")
+        return self._spot.policy(ticker.strip().upper())
 
     def get_orderbook_parse(self, ticker: str, count: int = 5) -> dict[str, Any]:
         if self._native:

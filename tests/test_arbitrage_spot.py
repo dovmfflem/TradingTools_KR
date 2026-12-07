@@ -82,6 +82,20 @@ class ArbitrageSpotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             wrap_spot("unsupported", self.raw)
         self.raw._session.request.assert_not_called()
+
+    def test_bithumb_adapter_exposes_exact_passive_order_policy(self):
+        self.payload = {"bid_fee": "0.0004", "ask_fee": "0.0005",
+                        "market": {"state": "active", "bid": {"min_total": "5000"},
+                                   "ask": {"min_total": "5000"}, "max_total": "1000000"}}
+        policy = self.client.get_trading_policy("krw-xrp")
+        self.assertEqual((policy.min_buy, policy.min_sell, policy.fee), ("5000", "5000", "0.0005"))
+        policy.validate("sell", "1501", "10")
+        with self.assertRaisesRegex(ValueError, "PRICE_OR_QUANTITY_STEP_INVALID"):
+            policy.validate("sell", "1501.5", "10")
+        request = self.raw._session.request.call_args.kwargs
+        self.assertEqual(request["method"], "GET")
+        self.assertEqual(request["url"], "https://api.bithumb.com/v1/orders/chance")
+        self.assertEqual(request["params"], {"market": "KRW-XRP"})
         self.upbit._session.request.assert_not_called()
 
     def test_explicit_capabilities_and_no_private_forwarding(self):
