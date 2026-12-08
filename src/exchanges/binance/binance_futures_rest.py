@@ -608,6 +608,13 @@ class BinanceFuturesRest:
             raise BinanceAdlResponseError("Invalid position ADL quantile response")
         return data
 
+    def get_asset_index(self, ticker: str) -> dict[str, Any]:
+        symbol = _to_symbol(ticker)
+        data = self._request_public("GET", "/fapi/v1/assetIndex", params={"symbol": symbol})
+        if not isinstance(data, dict) or data.get("symbol") != symbol:
+            raise BinanceFuturesRestError("Invalid multi-assets index response")
+        return data
+
     def get_premium_index(self, ticker: str | None = None) -> list[dict[str, Any]]:
         params = None
         if ticker:

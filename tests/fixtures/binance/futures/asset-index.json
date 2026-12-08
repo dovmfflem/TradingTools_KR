@@ -1,0 +1,17 @@
+{
+  "exchange": "Binance",
+  "category": "USD-M Futures market data",
+  "api": "Multi-Assets Mode Asset Index",
+  "method": "GET",
+  "endpoint": "/fapi/v1/assetIndex",
+  "params": { "symbol": "USDTUSD" },
+  "source": "Synthetic fixture based on Binance API documentation; not a live capture",
+  "state": "success",
+  "response": {
+    "symbol": "USDTUSD",
+    "time": 1796688000000,
+    "index": "1.00000000",
+    "bidRate": "0.98000000",
+    "askRate": "1.02000000"
+  }
+}
