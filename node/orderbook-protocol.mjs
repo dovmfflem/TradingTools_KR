@@ -60,10 +60,15 @@ export function parseExchangeOrderbook(exchangeId, payload) {
     if (payload?.type !== "orderbook" || !/^[a-z0-9]+_krw$/.test(payload?.symbol ?? "")) return null
     const { asks, bids } = payload.data ?? {}
     if (!Array.isArray(asks) || !Array.isArray(bids)) return null
+    // Only a subscription snapshot confirms an unchanged book as of server send time.
+    const snapshot = payload.snapshot === true && Number.isSafeInteger(payload.timestamp) &&
+      Number.isSafeInteger(payload.data.timestamp) && payload.data.timestamp > 0 &&
+      payload.timestamp >= payload.data.timestamp
     return { market: `KRW-${payload.symbol.split("_")[0].toUpperCase()}`,
       asks: sortedLevels(asks.map((row) => numericLevel(row.price, row.qty)), "ask"),
       bids: sortedLevels(bids.map((row) => numericLevel(row.price, row.qty)), "bid"),
-      timestamp: timestampMilliseconds(payload.data.timestamp ?? payload.timestamp) }
+      timestamp: timestampMilliseconds(payload.data.timestamp ?? payload.timestamp),
+      ...(snapshot ? { snapshotAt: timestampMilliseconds(payload.timestamp) } : {}) }
   }
   if (exchangeId.startsWith("binance_")) {
     const message = payload?.data ?? payload

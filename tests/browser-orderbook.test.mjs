@@ -2,6 +2,19 @@ import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { subscribeBrowserOrderbook } from "../node/browser-orderbook.mjs"
+import { parseExchangeOrderbook } from "../node/orderbook-protocol.mjs"
+
+test("DigitalX separates subscription snapshot time from the last book change", () => {
+  const frame = { type: "orderbook", symbol: "usdt_krw", snapshot: true, timestamp: 1700000007252,
+    data: { timestamp: 1700000000000, asks: [{ price: "1359", qty: "10" }], bids: [{ price: "1358", qty: "10" }] } }
+  const parse = overrides => parseExchangeOrderbook("korbit", { ...frame, ...overrides })
+  assert.equal(parse().timestamp, frame.data.timestamp)
+  assert.equal(parse().snapshotAt, frame.timestamp)
+  for (const snapshot of [false, undefined, "true"]) assert.equal(parse({ snapshot }).snapshotAt, undefined)
+  for (const timestamp of [undefined, "invalid", 0, frame.data.timestamp - 1]) {
+    assert.equal(parse({ timestamp }).snapshotAt, undefined)
+  }
+})
 
 const captures = []
 after(() => {
