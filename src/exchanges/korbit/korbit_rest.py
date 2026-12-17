@@ -231,7 +231,9 @@ class KorbitRest(ExchangeResponseMixin):
         return self.request("GET", "/v2/myTrades", params)
 
     def place_order(self, *, symbol, side, order_type, client_order_id, account_seq=1,
-                    price=None, qty=None, amount=None):
+                    price=None, qty=None, amount=None, price_protection: bool | None = None,
+                    price_protection_percent: int | None = None):
+        """With price_protection=True, a range omitted by the caller defaults to 5%."""
         if not client_order_id:
             raise ValueError("client_order_id is required")
         params = {"symbol": symbol, "side": side, "orderType": order_type,
@@ -250,6 +252,12 @@ class KorbitRest(ExchangeResponseMixin):
             params["qty"] = qty
         else:
             raise ValueError("invalid order side/type")
+        if price_protection is not None:
+            params["pp"] = "true" if price_protection else "false"
+        if price_protection_percent is not None:
+            if type(price_protection_percent) is not int or not 1 <= price_protection_percent <= 100:
+                raise ValueError("price_protection_percent must be an integer between 1 and 100")
+            params["ppPercent"] = str(price_protection_percent)
         return self.request("POST", "/v2/orders", params)
 
     def cancel_order(self, *, symbol, order_id=None, client_order_id=None, account_seq=1):

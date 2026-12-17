@@ -87,6 +87,14 @@ class SpotTradingTests(unittest.TestCase):
         adapter.cancel("KRW-BTC", "123")
         client.cancel_order.assert_called_once_with(symbol="btc_krw", order_id="123")
 
+    def test_korbit_filled_status_can_end_a_partially_filled_order(self):
+        adapter = KorbitSpot(Mock())
+        row = {"orderId": 123, "symbol": "btc_krw", "side": "buy", "qty": "1", "status": "filled"}
+        for quantity, expected in (("0.4", "CANCELED"), ("1", "FILLED")):
+            with self.subTest(quantity=quantity):
+                order = adapter.normalize({**row, "filledQty": quantity}, "KRW-BTC")
+                self.assertEqual((order.status, order.filled), (expected, quantity))
+
     def test_invalid_terminal_and_identity_events_require_reconciliation(self):
         with self.assertRaisesRegex(ValueError, "INCOMPLETE"):
             Order("1", "KRW-BTC", "buy", "1", "0.4", "FILLED")
