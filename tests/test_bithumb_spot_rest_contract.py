@@ -71,3 +71,18 @@ class BithumbSpotRestTests(unittest.TestCase):
         client = Mock()
         client.place_order.return_value = {"order_id": "v2-order"}
         self.assertEqual(BithumbSpot(client).submit("KRW-USDT", "sell", "1360", "5", "intent-1"), "v2-order")
+
+    def test_batch_cancel_uses_one_identifier_type_and_signs_array(self):
+        self.client._request = Mock(return_value={"batch_orders_response": []})
+        for singular in ("order_id", "client_order_id"):
+            with self.subTest(identifier=singular):
+                self.client.cancel_orders([{singular: "first"}, {singular: "second"}])
+                body = {f"{singular}s": ["first", "second"]}
+                self.client._request.assert_called_with("POST", "/v2/orders/cancel", json_body=body)
+                self.assertEqual(self.client._build_query_string(body),
+                                 f"{singular}s[]=first&{singular}s[]=second")
+        for invalid in ([{"order_id": "first"}, {"client_order_id": "second"}],
+                        [{"order_id": "first"}] * 31):
+            with self.assertRaises(ValueError):
+                self.client.cancel_orders(invalid)
+        self.assertEqual(self.client._request.call_count, 2)
