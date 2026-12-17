@@ -19,7 +19,7 @@ export const PUBLIC_STREAMS = {
 export function orderbookSubscriptions(exchangeId, quoteCurrency, symbols) {
   if (!Object.hasOwn(PUBLIC_STREAMS, exchangeId)) throw new Error("UNSUPPORTED_EXCHANGE")
   if (!Array.isArray(symbols) || !symbols.length || symbols.length > 100 ||
-      symbols.some((symbol) => typeof symbol !== "string" || !/^[A-Z0-9]{2,15}$/.test(symbol))) {
+      symbols.some((symbol) => typeof symbol !== "string" || !/^[A-Z0-9]{1,15}$/.test(symbol))) {
     throw new Error("INVALID_MARKET_SYMBOLS")
   }
   const unique = [...new Set(symbols)]

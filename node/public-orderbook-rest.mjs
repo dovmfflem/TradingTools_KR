@@ -12,7 +12,7 @@ const endpoints = {
 /** One public snapshot. The caller owns when to show it and when to open the stream. */
 export async function fetchPublicOrderbook(exchangeId, ticker, quoteCurrency, { signal, fetchImpl = fetch } = {}) {
   if (!Object.hasOwn(endpoints, exchangeId)) throw new Error("UNSUPPORTED_EXCHANGE")
-  if (!/^[A-Z0-9]{2,15}$/.test(ticker) || !/^(KRW|BTC|USDT)$/.test(quoteCurrency)) throw new Error("INVALID_MARKET")
+  if (!/^[A-Z0-9]{1,15}$/.test(ticker) || !/^(KRW|BTC|USDT)$/.test(quoteCurrency)) throw new Error("INVALID_MARKET")
   const deadline = AbortSignal.timeout(5000)
   const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
   const response = await fetchImpl(endpoints[exchangeId](ticker, quoteCurrency), { signal: requestSignal, cache: "no-store", redirect: "error" })

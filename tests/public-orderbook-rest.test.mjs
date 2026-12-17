@@ -1,3 +1,4 @@
+import { orderbookSubscription } from "../node/public-streams.mjs"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { fetchPublicOrderbook } from "../node/public-orderbook-rest.mjs"
@@ -36,4 +37,15 @@ test("wrong market is rejected and caller abort reaches the public HTTP request"
     fetchImpl: (_, { signal }) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))) })
   controller.abort()
   await assert.rejects(reading, { name: "AbortError" })
+})
+
+test("Binance Futures O uses OUSDT for REST and ousdt for the live order book", async () => {
+  const book = await fetchPublicOrderbook("binance_futures", "O", "USDT", {
+    fetchImpl: async (url) => {
+      assert.equal(new URL(url).searchParams.get("symbol"), "OUSDT")
+      return Response.json({ symbol: "OUSDT", E: timestamp, asks: [["1", "2"]], bids: [["0.9", "3"]] })
+    },
+  })
+  assert.deepEqual(book, { market: "USDT-O", timestamp, asks: [{ price: 1, quantity: 2 }], bids: [{ price: 0.9, quantity: 3 }] })
+  assert.deepEqual(orderbookSubscription("binance_futures", "USDT", "O").params, ["ousdt@depth20@100ms"])
 })
