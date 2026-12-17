@@ -188,7 +188,7 @@ API_SURFACE: Final[dict[str, Any]] = {
                     "endpoint": "/v2.1/order/active_orders",
                     "doc": _doc("active-orders"),
                 },
-                "list_active_orders(ticker)": {
+                "list_active_orders(ticker, additional_data=None)": {
                     "category": "Private / Order",
                     "auth": "required",
                     "method": "POST",
@@ -210,26 +210,26 @@ API_SURFACE: Final[dict[str, Any]] = {
                     "endpoint": "/v2.1/order/active_orders/market",
                     "doc": _doc("active-orders-market"),
                 },
-                "get_order(ticker, order_id=None, user_order_id=None)": {
+                "get_order(ticker, order_id=None, user_order_id=None, additional_data=None)": {
                     "category": "Private / Order",
                     "auth": "required",
                     "method": "POST",
                     "endpoint": "/v2.1/order/detail",
                     "doc": _doc("order-detail"),
                 },
-                "get_order_detail(ticker, order_id)": {
+                "get_order_detail(ticker, order_id, additional_data=None)": {
                     "category": "Private / Order",
                     "auth": "required",
                     "method": "POST",
                     "endpoint": "/v2.1/order/detail",
                     "doc": _doc("order-detail"),
                 },
-                "list_completed_orders(ticker=None, size=None, from_ts=None, to_ts=None)": {
+                "list_completed_orders(ticker=None, size=None, from_ts=None, to_ts=None, to_trade_id=None, additional_data=None)": {
                     "category": "Private / Order",
                     "auth": "required",
                     "method": "POST",
-                    "endpoint": "/v2.1/order/completed_orders/{all|market}",
-                    "doc": _doc("completed-orders"),
+                    "endpoint": "/v2.1/order/completed_orders and /v2.1/order/completed_orders/all",
+                    "doc": _doc("find-completed-orders"),
                 },
                 "list_krw_transactions(...)": {
                     "category": "Private / Transaction",

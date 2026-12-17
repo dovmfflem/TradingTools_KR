@@ -1,5 +1,15 @@
 # Coinone WebSocket Notes
 
+## REST order lookup
+
+Pass `additional_data=True` to `get_order`, `get_order_detail`,
+`list_active_orders`, or `list_completed_orders` (with or without a ticker) to
+include `user_order_id` for orders that were placed with one. The field is in
+`order` for an individual lookup and in each applicable list entry. Omitting
+the option uses the Coinone default of `false`.
+
+[Coinone v1.8.0 release notice](https://docs.coinone.co.kr/changelog/주문-조회-user_order_id-응답-지원-안내)
+
 ## What This Module Does
 
 - `coinone_websocket.py` subscribes to Coinone ORDERBOOK streams and stores normalized top levels in-memory.
