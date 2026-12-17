@@ -1,13 +1,38 @@
 """Bithumb spot adapter through the real REST encoder; mock HTTP only."""
+import hashlib
 import json
 import unittest
 from unittest.mock import Mock
+import jwt
 import requests
 from src.exchanges.bithumb.bithumb_rest import BithumbRest
 from src.exchanges.spot_trading import BithumbSpot
 
 
 class BithumbSpotRestTests(unittest.TestCase):
+    def test_batch_orders_signs_indexed_fields_and_returns_mixed_results(self):
+        result = {"batch_orders_response": [{"order_id": "accepted"}, {"name": "rejected"}]}
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps(result).encode()
+        self.client._session.request = Mock(return_value=response)
+        orders = [{"market": "KRW-USDT", "price": "1360"}, {"market": "KRW-BTC", "price": 1234}]
+        self.assertEqual(self.client.place_orders(orders), result)
+        request = self.client._session.request.call_args.kwargs
+        self.assertEqual(request["method"], "POST")
+        self.assertEqual(request["url"], "https://api.bithumb.com/v2/orders/batch")
+        self.assertEqual(request["json"], {"batch_orders": orders})
+        token = request["headers"]["Authorization"].removeprefix("Bearer ")
+        claims = jwt.decode(token, self.client.secret_key, algorithms=["HS256"])
+        expected = ("batch_orders[0][market]=KRW-USDT&batch_orders[0][price]=1360"
+                    "&batch_orders[1][market]=KRW-BTC&batch_orders[1][price]=1234")
+        self.assertEqual(claims["query_hash"], hashlib.sha512(expected.encode()).hexdigest())
+        self.client.place_orders(orders * 15)
+        self.assertEqual(len(self.client._session.request.call_args.kwargs["json"]["batch_orders"]), 30)
+        with self.assertRaises(ValueError):
+            self.client.place_orders(orders * 16)
+        self.assertEqual(self.client._session.request.call_count, 2)
+
     def test_public_withdrawal_flags_use_unsigned_bulk_endpoint(self):
         response = requests.Response()
         response.status_code = 200

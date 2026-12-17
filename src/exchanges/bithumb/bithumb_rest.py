@@ -188,6 +188,12 @@ class BithumbRest(ExchangeResponseMixin):
 
     @staticmethod
     def _build_query_string(payload: dict[str, Any]) -> str:
+        if "batch_orders" in payload:
+            return "&".join(
+                f"batch_orders[{index}][{key}]={value}"
+                for index, order in enumerate(payload["batch_orders"])
+                for key, value in order.items()
+            )
         filtered: dict[str, Any] = {}
         for key, value in payload.items():
             if value is None:
@@ -680,9 +686,10 @@ class BithumbRest(ExchangeResponseMixin):
         return data if isinstance(data, dict) else {"data": data}
 
     def place_orders(self, orders: list[dict[str, Any]]) -> Any:
-        if not orders:
-            raise ValueError("orders is required")
-        return self._request("POST", "/v2/orders", json_body={"orders": orders})
+        """Submit up to 30 orders. Inspect each entry in batch_orders_response."""
+        if not 1 <= len(orders) <= 30:
+            raise ValueError("orders must contain 1..30 entries")
+        return self._request("POST", "/v2/orders/batch", json_body={"batch_orders": orders})
 
     def cancel_orders(self, orders: list[dict[str, Any]]) -> Any:
         if not orders:
