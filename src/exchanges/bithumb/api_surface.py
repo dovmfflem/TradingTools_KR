@@ -171,7 +171,8 @@ API_SURFACE: Final[dict[str, Any]] = {
                     "category": "Exchange / Order",
                     "auth": "required",
                     "method": "POST",
-                    "endpoint": "/v2/orders",
+                    "endpoint": "/v2/orders/batch",
+                    "description": "Accepts 1 to 30 orders. Read each batch_orders_response entry for its result.",
                     "doc": _doc("다건-주문-요청"),
                 },
                 "cancel_orders(orders)": {
