@@ -179,8 +179,9 @@ API_SURFACE: Final[dict[str, Any]] = {
                 "cancel_orders(orders)": {
                     "category": "Exchange / Order",
                     "auth": "required",
-                    "method": "DELETE",
-                    "endpoint": "/v2/orders",
+                    "method": "POST",
+                    "endpoint": "/v2/orders/cancel",
+                    "description": "Accepts 1 to 30 orders sharing one identifier type.",
                     "doc": _doc("다건-주문-취소-접수"),
                 },
                 "create_twap_order(...)": {

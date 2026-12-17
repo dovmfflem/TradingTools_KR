@@ -198,6 +198,8 @@ class BithumbRest(ExchangeResponseMixin):
         for key, value in payload.items():
             if value is None:
                 continue
+            if key in {"order_ids", "client_order_ids"} and isinstance(value, (list, tuple)):
+                key += "[]"
             filtered[key] = value
         # Bithumb verifies array parameters against the expanded
         # ``states[]=done&states[]=cancel`` form, not percent-encoded brackets.
@@ -692,9 +694,18 @@ class BithumbRest(ExchangeResponseMixin):
         return self._request("POST", "/v2/orders/batch", json_body={"batch_orders": orders})
 
     def cancel_orders(self, orders: list[dict[str, Any]]) -> Any:
-        if not orders:
-            raise ValueError("orders is required")
-        return self._request("DELETE", "/v2/orders", json_body={"orders": orders})
+        """Cancel up to 30 orders using a common identifier type for the batch."""
+        if not 1 <= len(orders) <= 30:
+            raise ValueError("orders must contain 1..30 entries")
+        order_ids = [order.get("order_id") for order in orders]
+        if all(isinstance(value, str) and value for value in order_ids):
+            return self._request("POST", "/v2/orders/cancel", json_body={"order_ids": order_ids})
+        client_order_ids = [order.get("client_order_id") for order in orders]
+        if not all(isinstance(value, str) and value for value in client_order_ids):
+            raise ValueError("all orders must provide order_id or all must provide client_order_id")
+        for client_order_id in client_order_ids:
+            _validate_client_order_id(client_order_id)
+        return self._request("POST", "/v2/orders/cancel", json_body={"client_order_ids": client_order_ids})
 
     def create_twap_order(
         self,
