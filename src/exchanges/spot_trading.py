@@ -304,7 +304,7 @@ class CoinoneSpot(SpotAdapter):
     exchange = "coinone"
 
     def resolve_active_order(self, market, order_id, client_id):
-        rows = self.client.list_active_orders(ticker=self.pair(market))["active_orders"]
+        rows = self.client.list_active_orders(ticker=self.pair(market), additional_data=True)["active_orders"]
         if not isinstance(rows, list) or any(not isinstance(r, dict) or not r.get("order_id") for r in rows):
             raise ValueError("INVALID_ACTIVE_ORDERS")
         matches = [r for r in rows if (order_id and r["order_id"] == order_id)
@@ -449,7 +449,7 @@ class CoinoneSpot(SpotAdapter):
         return str(result["order_id"])
 
     def lookup(self, market, order_id=None, client_id=None):
-        row = self.client.get_order(ticker=self.pair(market),
+        row = self.client.get_order(ticker=self.pair(market), additional_data=True,
             **({"order_id": order_id} if order_id else {"user_order_id": client_id}))["order"]
         if f'{row["quote_currency"]}-{row["target_currency"]}' != market:
             raise ValueError("ORDER_MARKET_MISMATCH")

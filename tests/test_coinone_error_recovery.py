@@ -21,7 +21,7 @@ class CoinoneErrorRecoveryTests(unittest.TestCase):
                 "executed_qty": "5" if state == "FILLED" else "0", "status": state}}
             result = adapter.resolve_missing_order("KRW-USDT", "intent-id")
             self.assertEqual(result.status, {"LIVE": "OPEN"}.get(state, state))
-            client.get_order.assert_called_with(ticker="USDT-KRW", user_order_id="intent-id")
+            client.get_order.assert_called_with(ticker="USDT-KRW", user_order_id="intent-id", additional_data=True)
         client.get_order.return_value["order"]["user_order_id"] = "different-intent"
         with self.assertRaisesRegex(ValueError, "ORDER_CLIENT_ID_MISMATCH"):
             adapter.resolve_missing_order("KRW-USDT", "intent-id")
