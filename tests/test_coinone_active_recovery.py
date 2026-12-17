@@ -21,6 +21,7 @@ class CoinoneActiveRecoveryTests(unittest.TestCase):
             result, covered = self.read([self.row], order_id)
             self.assertTrue(covered)
             self.assertEqual((result.id, result.filled, result.status), ("order-1", "1", "OPEN"))
+            self.client.list_active_orders.assert_called_with(ticker="USDT-KRW", additional_data=True)
 
     def test_absence_requires_valid_response_and_a_comparable_identifier(self):
         self.assertEqual(self.read([]), (None, True))

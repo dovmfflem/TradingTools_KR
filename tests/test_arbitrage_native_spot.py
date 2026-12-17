@@ -517,7 +517,8 @@ class NativeSpotTests(NativeSpotFixture):
         result = self.adapters["coinone"].list_open_orders(limit=1)
         self.assertEqual(result[0]["market"], "KRW-XRP")
         self.assertFalse(result[0]["terminal"])
-        self.assertEqual(self.calls[-1]["request_parameters"], {})
+        self.assertEqual(result[0]["identifier"], row["user_order_id"])
+        self.assertEqual(self.calls[-1]["request_parameters"], {"additional_data": True})
         self.assertTrue(self.calls[-1]["endpoint"].endswith("/v2.1/order/active_orders"))
         self.payload = {"active_orders": []}
         self.assertEqual(self.adapters["coinone"].list_open_orders(limit=1), [])

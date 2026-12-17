@@ -168,8 +168,8 @@ class NativeArbitrageSpot:
         if self.exchange == "coinone":
             # Current active_orders allows omitted currencies (all markets).
             # The older open_orders/all and active_orders/all are not aliases.
-            raw = (self.client.list_active_orders(ticker=self.spot.pair(market)) if market else
-                   self.client._request("/v2.1/order/active_orders"))
+            raw = (self.client.list_active_orders(ticker=self.spot.pair(market), additional_data=True) if market else
+                   self.client._request("/v2.1/order/active_orders", {"additional_data": True}))
             rows = _rows(raw["active_orders"])
         else:
             if market is None:
@@ -428,14 +428,14 @@ class NativeArbitrageSpot:
         selector = {"order_id": order_id} if order_id is not None else {
             "user_order_id" if self.exchange == "coinone" else "client_order_id": identifier}
         if self.exchange == "coinone":
-            raw = self.client.get_order(ticker=pair, **selector)["order"]
+            raw = self.client.get_order(ticker=pair, additional_data=True, **selector)["order"]
         else:
             raw = self.client.get_order(pair, **selector)
         result = self._normalize_order(raw, market)
         if order_id is not None and result["uuid"] != str(order_id):
             raise ValueError("ORDER_ID_MISMATCH")
-        # Coinone documents selection by user_order_id, but does not promise
-        # that field in its response. Only the selected ID may be attached.
+        # Older Coinone responses may omit user_order_id. Only the selected ID
+        # may be attached when the response does not include it.
         if identifier is not None:
             if result.get("identifier") not in (None, "", identifier):
                 raise ValueError("ORDER_CLIENT_ID_MISMATCH")

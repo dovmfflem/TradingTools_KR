@@ -544,7 +544,9 @@ class CoinoneRest(ExchangeResponseMixin):
             )
         return result
 
-    def list_active_orders(self, *, ticker: str) -> dict[str, Any]:
+    def list_active_orders(
+        self, *, ticker: str, additional_data: bool | None = None,
+    ) -> dict[str, Any]:
         """Unfiltered response for identity/absence checks; callers validate rows."""
         quote_currency, target_currency = _to_pair(ticker)
         return self._request(
@@ -553,6 +555,7 @@ class CoinoneRest(ExchangeResponseMixin):
                 "quote_currency": quote_currency,
                 "target_currency": target_currency,
                 "order_type": ["LIMIT", "STOP_LIMIT"],
+                **({"additional_data": additional_data} if additional_data is not None else {}),
             },
         )
 
@@ -581,6 +584,7 @@ class CoinoneRest(ExchangeResponseMixin):
         ticker: str,
         order_id: str | None = None,
         user_order_id: str | None = None,
+        additional_data: bool | None = None,
     ) -> dict[str, Any]:
         if bool(order_id) == bool(user_order_id):
             raise ValueError("exactly one of order_id or user_order_id is required")
@@ -592,11 +596,14 @@ class CoinoneRest(ExchangeResponseMixin):
                 "target_currency": target_currency,
                 "order_id": order_id,
                 "user_order_id": user_order_id,
+                **({"additional_data": additional_data} if additional_data is not None else {}),
             },
         )
 
-    def get_order_detail(self, *, ticker: str, order_id: str) -> dict[str, Any]:
-        return self.get_order(ticker=ticker, order_id=order_id)
+    def get_order_detail(
+        self, *, ticker: str, order_id: str, additional_data: bool | None = None,
+    ) -> dict[str, Any]:
+        return self.get_order(ticker=ticker, order_id=order_id, additional_data=additional_data)
 
     def list_completed_orders(
         self,
@@ -606,10 +613,13 @@ class CoinoneRest(ExchangeResponseMixin):
         from_ts: int | None = None,
         to_ts: int | None = None,
         to_trade_id: str | None = None,
+        additional_data: bool | None = None,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {"size": size, "from_ts": from_ts, "to_ts": to_ts}
         if to_trade_id is not None:
             body["to_trade_id"] = to_trade_id
+        if additional_data is not None:
+            body["additional_data"] = additional_data
         if ticker:
             quote_currency, target_currency = _to_pair(ticker)
             body.update({"quote_currency": quote_currency, "target_currency": target_currency})

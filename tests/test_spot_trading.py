@@ -47,14 +47,17 @@ class SpotTradingTests(unittest.TestCase):
         client.place_order.return_value = {"order_id": "order-1"}
         client.get_order.return_value = {"order": {"order_id": "order-1", "quote_currency": "KRW",
             "target_currency": "BTC", "side": "SELL", "original_qty": "1", "executed_qty": "0.4",
-            "status": "CANCELED", "average_executed_price": "10100", "fee": "0.04"}}
+            "status": "CANCELED", "average_executed_price": "10100", "fee": "0.04", "user_order_id": "intent-1"}}
         adapter = CoinoneSpot(client)
         self.assertEqual(adapter.submit("KRW-BTC", "sell", "10100", "1", "intent-1"), "order-1")
         client.place_order.assert_called_once_with(ticker="BTC-KRW", side="sell", order_type="limit",
             price="10100", volume="1", user_order_id="intent-1")
         order = adapter.lookup("KRW-BTC", client_id="intent-1")
-        client.get_order.assert_called_once_with(ticker="BTC-KRW", user_order_id="intent-1")
+        client.get_order.assert_called_once_with(ticker="BTC-KRW", user_order_id="intent-1", additional_data=True)
         self.assertEqual((order.status, order.filled, order.turnover), ("CANCELED", "0.4", "4040.0"))
+        order = adapter.lookup("KRW-BTC", order_id="order-1")
+        client.get_order.assert_called_with(ticker="BTC-KRW", order_id="order-1", additional_data=True)
+        self.assertEqual(order.client_id, "intent-1")
         adapter.cancel("KRW-BTC", "order-1")
         client.cancel_order.assert_called_once_with("order-1", ticker="BTC-KRW")
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import Mock, patch
 
 from src.exchanges.coinone.api_surface import API_SURFACE
 from src.exchanges.coinone.coinone_rest import CoinoneRest
@@ -8,6 +9,36 @@ from src.exchanges.coinone.coinone_websocket import CoinoneDataBank, CoinoneMyOr
 
 
 class CoinoneApiSurfaceTest(unittest.TestCase):
+    def test_order_lookups_request_optional_user_order_id(self) -> None:
+        client = CoinoneRest(access_token="access", secret_key="secret")
+        row = {"user_order_id": "synthetic-order"}
+        cases = (
+            (client.get_order, {"ticker": "BTC-KRW", "order_id": "order"},
+             "detail", {"order": row}),
+            (client.get_order_detail, {"ticker": "BTC-KRW", "order_id": "order"},
+             "detail", {"order": row}),
+            (client.list_active_orders, {"ticker": "BTC-KRW"},
+             "active_orders", {"active_orders": [row]}),
+            (client.list_completed_orders, {"ticker": "BTC-KRW"},
+             "completed_orders", {"completed_orders": [row]}),
+            (client.list_completed_orders, {},
+             "completed_orders/all", {"completed_orders": [row]}),
+        )
+        for lookup, arguments, endpoint, result in cases:
+            with self.subTest(lookup=lookup.__name__, endpoint=endpoint):
+                response = Mock(status_code=200, ok=True, headers={})
+                response.json.return_value = result
+                with patch.object(client._session, "post", return_value=response) as post:
+                    self.assertEqual(lookup(**arguments, additional_data=True), result)
+                    self.assertTrue(post.call_args.args[0].endswith(f"/v2.1/order/{endpoint}"))
+                    self.assertIs(post.call_args.kwargs["json"]["additional_data"], True)
+
+                    lookup(**arguments, additional_data=False)
+                    self.assertIs(post.call_args.kwargs["json"]["additional_data"], False)
+
+                    lookup(**arguments)
+                    self.assertNotIn("additional_data", post.call_args.kwargs["json"])
+
     def test_completed_orders_uses_documented_market_endpoint(self) -> None:
         client = CoinoneRest(access_token="access", secret_key="secret")
         calls: list[tuple[str, dict[str, object]]] = []
