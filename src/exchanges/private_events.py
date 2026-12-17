@@ -49,6 +49,7 @@ def normalize_private_order_event(exchange: str, message: Any, market: str) -> d
         fields = {"clientOrderId": ("user_order_id",), "originalPrice": ("order_price",),
                   "originalVolume": ("order_qty",), "remainingVolume": ("remain_qty",),
                   "preventedVolume": ("prevented_qty",),
+                  "preventedAmount": ("prevented_amount",),
                   "fillId": ("trade_id",), "fillPrice": ("executed_price",),
                   "fillVolume": ("executed_qty",), "fee": ("executed_fee",),
                   "fillTimestamp": ("executed_timestamp",)}
@@ -104,6 +105,7 @@ def normalize_private_order_event(exchange: str, message: Any, market: str) -> d
     except (TypeError, ValueError):
         stamp = 0
     terminal = state in {"done", "trade_done", "cancel", "cancel_post_only"}
+    terminal = terminal or (exchange == "coinone" and state == "prevented")
     terminal = terminal or patch.get("remainingVolume") == 0
     exact_order = _copy_known(row, fields)
     if exchange == "coinone" and state not in {"trade", "trade_done"}:
@@ -113,8 +115,10 @@ def normalize_private_order_event(exchange: str, message: Any, market: str) -> d
         for key in ("fillId", "fillPrice", "fillVolume", "fee", "fillTimestamp"):
             exact_order.pop(key, None)
     exact_order["exchangeOrderId"] = order_id
-    reconcile_required = (exchange == "coinone" and row.get("prevented_qty") is not None
-                          and "preventedVolume" not in exact_order)
+    reconcile_required = exchange == "coinone" and any(
+        row.get(native) is not None and normalized not in exact_order
+        for native, normalized in (("prevented_qty", "preventedVolume"), ("prevented_amount", "preventedAmount"))
+    )
     if exchange == "upbit" and state == "wait":
         exact_order.setdefault("originalPrice", _exact(row.get("price")))
         exact_order.setdefault("originalVolume", _exact(row.get("volume")))

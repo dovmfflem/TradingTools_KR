@@ -41,3 +41,14 @@ time.sleep(3)
 print(bank.get_orderbook("usdt-krw"))
 bank.stop()
 ```
+
+## Self-match prevention
+
+Pass `smp_type="CANCEL_TAKER"` to `CoinoneRest.place_order` to request cancellation
+of the incoming order's unfilled remainder before it would match an order from
+the same account. Coinone excludes post-only orders. A successful submission
+can still lead to `CANCELED_SMP` in order details or a `prevented` MYORDER event.
+In a prevention event, `prevented_qty` and `prevented_amount` describe the canceled
+quantity or amount.
+
+[Coinone self-match prevention notice](https://docs.coinone.co.kr/changelog/자전거래-체결-방지smp-지원-안내)

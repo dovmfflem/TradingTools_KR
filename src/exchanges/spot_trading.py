@@ -454,7 +454,7 @@ class CoinoneSpot(SpotAdapter):
         if f'{row["quote_currency"]}-{row["target_currency"]}' != market:
             raise ValueError("ORDER_MARKET_MISMATCH")
         status = {"LIVE": "OPEN", "PARTIALLY_FILLED": "OPEN", "PARTIALLY_CANCELED": "OPEN",
-                  "FILLED": "FILLED", "CANCELED": "CANCELED"}[row["status"]]
+                  "FILLED": "FILLED", "CANCELED": "CANCELED", "CANCELED_SMP": "CANCELED"}[row["status"]]
         return Order(str(row["order_id"]), market, row["side"].lower(), exact(row["original_qty"]),
                      exact(row["executed_qty"]), status, str(row.get("user_order_id") or ""),
                      exact(row["fee"]) if row.get("fee") is not None else None,

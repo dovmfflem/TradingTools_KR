@@ -212,7 +212,8 @@ class NativeSpotTests(NativeSpotFixture):
         self.assertEqual(len(self.calls), count)
 
     def test_coinone_terminal_partial_cancellations_and_zero_fill(self):
-        for state in ("CANCELED", "CANCELED_NO_ORDER", "CANCELED_LIMIT_PRICE_EXCEED", "CANCELED_UNDER_PRODUCT_UNIT", "FILLED"):
+        for state in ("CANCELED", "CANCELED_NO_ORDER", "CANCELED_LIMIT_PRICE_EXCEED",
+                      "CANCELED_UNDER_PRODUCT_UNIT", "CANCELED_SMP", "FILLED"):
             self.order(status=state)
             result = self.adapters["coinone"].get_order("synthetic-order", ticker="KRW-XRP")
             self.assertTrue(result["terminal"])

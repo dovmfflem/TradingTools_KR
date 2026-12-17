@@ -15,6 +15,32 @@ from src.exchanges.korbit.korbit_events import normalize_events as normalize_kor
 
 
 class GridbotContracts(unittest.TestCase):
+    def test_place_order_sends_self_match_prevention_only_when_requested(self) -> None:
+        client = CoinoneRest(access_token="access", secret_key="secret")
+        order = {"ticker": "BTC-KRW", "side": "buy", "order_type": "limit", "price": "3000", "volume": "1"}
+        with patch.object(client, "_request", return_value={"order_id": "synthetic"}) as request:
+            client.place_order(**order)
+            self.assertNotIn("smp_type", request.call_args.args[1])
+            client.place_order(**order, smp_type="CANCEL_TAKER")
+            self.assertEqual(request.call_args.args[1]["smp_type"], "CANCEL_TAKER")
+
+    def test_prevented_order_event_reports_cancellation_without_fill(self) -> None:
+        for native_field, exact_field in (("prevented_qty", "preventedVolume"),
+                                          ("prevented_amount", "preventedAmount")):
+            with self.subTest(field=native_field):
+                event = normalize_private_order_event("coinone", {
+                    "response_type": "DATA",
+                    "channel": "MYORDER",
+                    "data": {
+                        "quote_currency": "KRW", "target_currency": "BTC",
+                        "order_id": "synthetic", "status": "prevented",
+                        "executed_qty": "0.5", native_field: "0.5",
+                    },
+                }, "KRW-BTC")
+                self.assertTrue(event["terminal"])
+                self.assertEqual(event["exact"][exact_field], "0.5")
+                self.assertNotIn("fillVolume", event["exact"])
+
     def test_subscription_wire_envelope_matches_each_exchange_protocol(self):
         with patch.object(KorbitRest, "signed_params", return_value="fixture=1"):
             for exchange in ("upbit", "bithumb", "coinone", "korbit"):
