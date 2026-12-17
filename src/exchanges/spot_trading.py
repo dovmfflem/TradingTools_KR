@@ -509,7 +509,11 @@ class KorbitSpot(SpotAdapter):
         status = {"pending": "OPEN", "unfilled": "OPEN", "open": "OPEN", "partiallyFilled": "OPEN",
                   "filled": "FILLED", "canceled": "CANCELED", "partiallyFilledCanceled": "CANCELED",
                   "expired": "CANCELED"}[row["status"]]
-        return Order(str(row["orderId"]), market, row["side"], exact(row["qty"]), exact(row["filledQty"]),
+        quantity, filled = exact(row["qty"]), exact(row["filledQty"])
+        # Digital X can close an IOC or price-protected order as "filled" after canceling the remainder.
+        if status == "FILLED" and decimal(filled) < decimal(quantity):
+            status = "CANCELED"
+        return Order(str(row["orderId"]), market, row["side"], quantity, filled,
                      status, str(row.get("clientOrderId") or ""),
                      filled_at=execution_time(row.get("lastFilledAt")))
 

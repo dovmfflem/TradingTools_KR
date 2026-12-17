@@ -39,6 +39,21 @@ class SpotTests(unittest.TestCase):
                     endpoint={"upbit":"/v1/orders","bithumb":"/v2/orders","coinone":"/v2.1/order","korbit":"/v2/orders"}[ex],
                     parameters={"sdkBuy":buy,"sdkSell":sell}, state="PASSED", response={key:"mock-order"}))
 
+    def test_digitalx_price_protection_request(self):
+        client = KorbitRest("mock-access", "mock-secret")
+        client.request = Mock(return_value={"orderId": "mock-order"})
+        order = {"symbol": "btc_krw", "side": "buy", "order_type": "limit",
+                 "client_order_id": "intent", "price": "10000", "qty": "1"}
+        client.place_order(**order)
+        self.assertNotIn("pp", client.request.call_args.args[2])
+        self.assertNotIn("ppPercent", client.request.call_args.args[2])
+        client.place_order(**order, price_protection=True, price_protection_percent=5)
+        method, path, params = client.request.call_args.args
+        self.assertEqual((method, path, params["pp"], params["ppPercent"]),
+                         ("POST", "/v2/orders", "true", "5"))
+        with self.assertRaises(ValueError):
+            client.place_order(**order, price_protection=True, price_protection_percent=101)
+
     def test_bithumb_market_uses_actual_v2_receipt_then_v1_lookup(self):
         import requests
         c = BithumbRest("mock-access", "mock-secret-32-characters-long", timeout_seconds=3)
