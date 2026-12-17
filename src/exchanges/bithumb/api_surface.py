@@ -80,6 +80,7 @@ API_SURFACE: Final[dict[str, Any]] = {
                 },
                 "get_ticker(tickers)": {
                     "category": "Quotation / Ticker",
+                    "description": "Batches up to 200 markets per request and combines the responses.",
                     "auth": "none",
                     "method": "GET",
                     "endpoint": "/v1/ticker",

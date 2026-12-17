@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
 from src.exchanges.bithumb.api_surface import API_SURFACE
 from src.exchanges.bithumb.bithumb_rest import BithumbRest
@@ -13,6 +14,19 @@ from examples.bithumb_exchange_test import _find_deposit_address_pair
 
 
 class BithumbApiSurfaceTest(unittest.TestCase):
+    def test_get_ticker_batches_at_documented_market_limit(self) -> None:
+        client = BithumbRest(api_key="api", secret_key="secret")
+        tickers = tuple(f"SYMBOL{index}-KRW" for index in range(201))
+        markets = [f"KRW-SYMBOL{index}" for index in range(201)]
+        responses = [[{"market": market} for market in batch] for batch in (markets[:200], markets[200:])]
+        with patch.object(client, "_public_request", side_effect=responses) as request:
+            self.assertEqual(client.get_ticker(tickers), responses[0] + responses[1])
+        self.assertEqual(
+            [(call.args, call.kwargs["params"]["markets"]) for call in request.call_args_list],
+            [(("GET", "/v1/ticker"), ",".join(markets[:200])),
+             (("GET", "/v1/ticker"), markets[200])],
+        )
+
     def test_private_array_query_hash_keeps_bracket_notation(self) -> None:
         self.assertEqual(
             BithumbRest._build_query_string(

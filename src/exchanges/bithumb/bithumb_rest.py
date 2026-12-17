@@ -426,12 +426,20 @@ class BithumbRest(ExchangeResponseMixin):
         return data if isinstance(data, list) else []
 
     def get_ticker(self, tickers: list[str] | tuple[str, ...] | str) -> list[dict[str, Any]]:
-        data = self._public_request(
-            "GET",
-            "/v1/ticker",
-            params={"markets": self._market_list(tickers)},
-        )
-        return data if isinstance(data, list) else []
+        """Get current prices in batches of at most 200 markets per request."""
+        markets = self._market_list(tickers).split(",")
+        rows = []
+        batch_size = 200
+        for offset in range(0, len(markets), batch_size):
+            data = self._public_request(
+                "GET",
+                "/v1/ticker",
+                params={"markets": ",".join(markets[offset:offset + batch_size])},
+            )
+            if not isinstance(data, list):
+                return []
+            rows.extend(data)
+        return rows
 
     def list_warning_markets(self) -> Any:
         return self._public_request("GET", "/v1/market/virtual_asset_warning")
