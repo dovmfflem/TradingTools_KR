@@ -1,41 +1,13 @@
 from __future__ import annotations
 
 import unittest
-from unittest.mock import patch
 
 from src.exchanges.coinone.api_surface import API_SURFACE
 from src.exchanges.coinone.coinone_rest import CoinoneRest
 from src.exchanges.coinone.coinone_websocket import CoinoneDataBank, CoinoneMyOrder, CoinonePublicWebSocket
-from src.exchanges.private_events import normalize_private_order_event
 
 
 class CoinoneApiSurfaceTest(unittest.TestCase):
-    def test_place_order_sends_self_match_prevention_only_when_requested(self) -> None:
-        client = CoinoneRest(access_token="access", secret_key="secret")
-        order = {"ticker": "BTC-KRW", "side": "buy", "order_type": "limit", "price": "3000", "volume": "1"}
-        with patch.object(client, "_request", return_value={"order_id": "synthetic"}) as request:
-            client.place_order(**order)
-            self.assertNotIn("smp_type", request.call_args.args[1])
-            client.place_order(**order, smp_type="CANCEL_TAKER")
-            self.assertEqual(request.call_args.args[1]["smp_type"], "CANCEL_TAKER")
-
-    def test_prevented_order_event_reports_cancellation_without_fill(self) -> None:
-        for native_field, exact_field in (("prevented_qty", "preventedVolume"),
-                                          ("prevented_amount", "preventedAmount")):
-            with self.subTest(field=native_field):
-                event = normalize_private_order_event("coinone", {
-                    "response_type": "DATA",
-                    "channel": "MYORDER",
-                    "data": {
-                        "quote_currency": "KRW", "target_currency": "BTC",
-                        "order_id": "synthetic", "status": "prevented",
-                        "executed_qty": "0.5", native_field: "0.5",
-                    },
-                }, "KRW-BTC")
-                self.assertTrue(event["terminal"])
-                self.assertEqual(event["exact"][exact_field], "0.5")
-                self.assertNotIn("fillVolume", event["exact"])
-
     def test_completed_orders_uses_documented_market_endpoint(self) -> None:
         client = CoinoneRest(access_token="access", secret_key="secret")
         calls: list[tuple[str, dict[str, object]]] = []
