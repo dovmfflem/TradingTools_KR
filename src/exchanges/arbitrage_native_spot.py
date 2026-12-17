@@ -459,6 +459,7 @@ class NativeArbitrageSpot:
             states = {"LIVE": "wait", "PARTIALLY_FILLED": "wait", "PARTIALLY_CANCELED": "wait",
                 "FILLED": "done", "CANCELED": "cancel", "CANCELED_NO_ORDER": "cancel",
                 "CANCELED_LIMIT_PRICE_EXCEED": "cancel", "CANCELED_UNDER_PRODUCT_UNIT": "cancel",
+                "CANCELED_SMP": "cancel",
                 "NOT_TRIGGERED": "watch", "NOT_TRIGGERED_PARTIALLY_CANCELED": "watch",
                 "NOT_TRIGGERED_CANCELED": "cancel", "TRIGGERED": "wait"}
             oid, cid, side = row["order_id"], row.get("user_order_id"), row["side"].lower()

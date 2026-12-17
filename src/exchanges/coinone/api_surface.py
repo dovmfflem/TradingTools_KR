@@ -162,10 +162,11 @@ API_SURFACE: Final[dict[str, Any]] = {
                 },
                 "place_order(...)": {
                     "category": "Private / Order",
+                    "description": "Optional smp_type='CANCEL_TAKER' cancels the incoming order's unfilled remainder on a self-match.",
                     "auth": "required",
                     "method": "POST",
                     "endpoint": "/v2.1/order",
-                    "doc": _doc("order"),
+                    "doc": _doc("place-order"),
                 },
                 "cancel_order(order_id=None, ticker, user_order_id=None)": {
                     "category": "Private / Order",

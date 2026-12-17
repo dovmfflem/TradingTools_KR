@@ -439,6 +439,7 @@ class CoinoneRest(ExchangeResponseMixin):
         limit_price: str | float | int | None = None,
         trigger_price: str | float | int | None = None,
         user_order_id: str | None = None,
+        smp_type: str | None = None,
     ) -> dict[str, Any]:
         order_type_upper = order_type.upper()
         if order_type_upper == "STOP_LIMIT":
@@ -473,6 +474,7 @@ class CoinoneRest(ExchangeResponseMixin):
                 "limit_price": str(limit_price) if limit_price is not None else None,
                 "trigger_price": str(trigger_price) if trigger_price is not None else None,
                 "user_order_id": user_order_id,
+                **({"smp_type": smp_type} if smp_type is not None else {}),
             },
         )
 
