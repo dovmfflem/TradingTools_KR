@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+import requests
 
 from src.exchanges.bithumb.api_surface import API_SURFACE
 from src.exchanges.bithumb.bithumb_rest import BithumbRest
@@ -14,6 +17,38 @@ from examples.bithumb_exchange_test import _find_deposit_address_pair
 
 
 class BithumbApiSurfaceTest(unittest.TestCase):
+    def test_trade_id_matches_websocket_and_round_trips_as_cursor(self) -> None:
+        trade_id = 1_793_597_458_418_411
+        client = BithumbRest(api_key="api", secret_key="secret")
+        self.addCleanup(client._session.close)
+        first_page = requests.Response()
+        first_page.status_code = 200
+        first_page._content = json.dumps([{"market": "KRW-BTC", "sequential_id": trade_id}]).encode()
+        next_page = requests.Response()
+        next_page.status_code = 200
+        next_page._content = b"[]"
+
+        with patch.object(client._session, "request", side_effect=[first_page, next_page]) as request:
+            cursor_id = client.get_trades("BTC-KRW", count=1)[-1]["sequential_id"]
+            self.assertEqual(cursor_id, trade_id)
+            self.assertIsInstance(cursor_id, int)
+            self.assertEqual(client.get_trades("BTC-KRW", count=1, cursor=str(cursor_id)), [])
+            self.assertEqual(request.call_args.kwargs["url"], "https://api.bithumb.com/v1/trades/ticks")
+            self.assertEqual(request.call_args.kwargs["params"], {
+                "market": "KRW-BTC", "count": 1, "cursor": "1793597458418411",
+            })
+
+        stream = BithumbPublicWebSocket()
+        self.addCleanup(stream.close)
+        stream._ws = Mock()
+        for field, frame in (
+            ("sequential_id", {"type": "trade", "code": "KRW-BTC", "sequential_id": trade_id}),
+            ("sid", {"ty": "trade", "cd": "KRW-BTC", "sid": trade_id}),
+        ):
+            with self.subTest(field=field):
+                stream._ws.recv.return_value = json.dumps(frame)
+                self.assertEqual(stream.recv_once()[field], cursor_id)
+
     def test_get_ticker_batches_at_documented_market_limit(self) -> None:
         client = BithumbRest(api_key="api", secret_key="secret")
         tickers = tuple(f"SYMBOL{index}-KRW" for index in range(201))

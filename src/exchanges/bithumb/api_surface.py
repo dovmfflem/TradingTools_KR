@@ -73,6 +73,7 @@ API_SURFACE: Final[dict[str, Any]] = {
                 },
                 "get_trades(ticker, to=None, count=200, cursor=None, days_ago=None)": {
                     "category": "Quotation / Trade",
+                    "description": "Use the last trade ID from a current REST page as a string cursor for the same market.",
                     "auth": "none",
                     "method": "GET",
                     "endpoint": "/v1/trades/ticks",

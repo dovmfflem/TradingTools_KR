@@ -420,6 +420,13 @@ class BithumbRest(ExchangeResponseMixin):
         cursor: str | None = None,
         days_ago: int | None = None,
     ) -> list[dict[str, Any]]:
+        """Fetch recent trades in newest-first order.
+
+        For the next page, pass the last trade's ``sequential_id`` as a
+        string cursor for the same market. Start with a fresh page if your
+        saved cursor predates Bithumb's 2026-12-17 trade ID change. Each trade
+        now shares its ID with the public WebSocket message for that market.
+        """
         data = self._public_request(
             "GET",
             "/v1/trades/ticks",
