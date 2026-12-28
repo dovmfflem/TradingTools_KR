@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -547,14 +548,28 @@ class BinanceFuturesRest:
     def get_bnb_burn(self) -> dict[str, Any]:
         return self._request_signed("GET", "/fapi/v1/feeBurn")
 
-    def get_spot_book_ticker(self, symbol: str) -> dict[str, Any]:
+    @contextmanager
+    def _spot_market_data(self, *, timeout=None):
         from .binance_spot_rest import BinanceSpotRest
-        client = BinanceSpotRest(api_key=self.api_key, secret_key=self.secret_key, timeout_seconds=self.timeout_seconds)
+        client = BinanceSpotRest(api_key=self.api_key, secret_key=self.secret_key,
+                                 timeout_seconds=self.timeout_seconds if timeout is None else timeout)
         client.request_deadline = getattr(self, "request_deadline", None)
         try:
-            return client.get_book_ticker(symbol)
+            yield client
         finally:
             client._session.close()
+
+    def get_spot_book_ticker(self, symbol: str) -> dict[str, Any]:
+        with self._spot_market_data() as client:
+            return client.get_book_ticker(symbol)
+
+    def get_spot_book_tickers(self) -> list[dict[str, Any]]:
+        with self._spot_market_data(timeout=(2, 3)) as client:
+            return client.get_book_tickers()
+
+    def get_spot_minute_close(self, symbol: str, *, before_ms: int) -> str | None:
+        with self._spot_market_data(timeout=(2, 3)) as client:
+            return client.get_minute_close(symbol, before_ms=before_ms)
 
     def set_bnb_burn(self, enabled: bool) -> dict[str, Any]:
         if type(enabled) is not bool:

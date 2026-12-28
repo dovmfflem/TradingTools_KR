@@ -232,6 +232,27 @@ class BinanceSpotRest:
     def get_book_ticker(self, symbol: str) -> dict[str, Any]:
         return self._request_public("GET", "/api/v3/ticker/bookTicker", params={"symbol": symbol})
 
+    def get_book_tickers(self) -> list[dict[str, Any]]:
+        rows = self._request_public("GET", "/api/v3/ticker/bookTicker")
+        if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) for row in rows):
+            raise BinanceSpotRestError("Invalid spot book ticker response")
+        return rows
+
+    def get_minute_close(self, symbol: str, *, before_ms: int) -> str | None:
+        """Only accept the complete UTC minute immediately preceding the event minute."""
+        end = before_ms - before_ms % 60000 - 1
+        start = end - 59999
+        rows = self._request_public("GET", "/api/v3/klines", params={
+            "symbol": symbol, "interval": "1m", "startTime": start, "endTime": end, "limit": 1,
+        })
+        if rows == []:
+            return None
+        if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], list)
+                or len(rows[0]) < 7 or rows[0][0] != start or rows[0][6] != end
+                or not isinstance(rows[0][4], str)):
+            raise BinanceSpotRestError("Invalid spot minute candle")
+        return rows[0][4]
+
     def market_buy_quote(self, symbol: str, quote_amount: str, *, client_order_id: str) -> dict[str, Any]:
         return self._request_signed("POST", "/api/v3/order", params={"symbol": symbol, "side": "BUY",
             "type": "MARKET", "quoteOrderQty": quote_amount, "newClientOrderId": client_order_id,
