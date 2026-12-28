@@ -6,6 +6,7 @@ import { additionalTickerExchanges } from "./perpetual-tickers.mjs"
 
 // Web Crypto keeps this public-only entry point usable in browsers as well as Node.
 const randomUUID = () => globalThis.crypto.randomUUID()
+const BINANCE_DEPTH_SUBSCRIPTION_ID = "gridlab-depth"
 
 export const PUBLIC_STREAMS = {
   binance_spot: { url: "wss://stream.binance.com:9443/ws", source: "binance-spot-websocket" },
@@ -19,7 +20,7 @@ export const PUBLIC_STREAMS = {
 export function orderbookSubscriptions(exchangeId, quoteCurrency, symbols) {
   if (!Object.hasOwn(PUBLIC_STREAMS, exchangeId)) throw new Error("UNSUPPORTED_EXCHANGE")
   if (!Array.isArray(symbols) || !symbols.length || symbols.length > 100 ||
-      symbols.some((symbol) => typeof symbol !== "string" || !/^[A-Z0-9]{2,15}$/.test(symbol))) {
+      symbols.some((symbol) => typeof symbol !== "string" || !/^[A-Z0-9]{1,15}$/.test(symbol))) {
     throw new Error("INVALID_MARKET_SYMBOLS")
   }
   const unique = [...new Set(symbols)]
@@ -30,7 +31,7 @@ export function orderbookSubscriptions(exchangeId, quoteCurrency, symbols) {
   if (exchangeId.startsWith("binance_")) {
     return [{ method: "SUBSCRIBE",
       params: unique.map((symbol) => `${symbol.toLowerCase()}${quoteCurrency.toLowerCase()}@depth20@100ms`),
-      id: "gridlab-depth" }]
+      id: BINANCE_DEPTH_SUBSCRIPTION_ID }]
   }
   if (exchangeId === "coinone") {
     return unique.map((symbol) => ({
@@ -49,6 +50,14 @@ export function orderbookSubscriptions(exchangeId, quoteCurrency, symbols) {
 
 export function orderbookSubscription(exchangeId, quoteCurrency, symbol) {
   return orderbookSubscriptions(exchangeId, quoteCurrency, [symbol])[0]
+}
+
+export function binanceDepthSubscriptionStatus(message) {
+  if (message?.id == null && typeof message?.code === "number") return "REJECTED"
+  if (message?.id !== BINANCE_DEPTH_SUBSCRIPTION_ID) return null
+  if (message.result === null) return "SUBSCRIBED"
+  if (typeof message.code === "number") return "REJECTED"
+  return null
 }
 
 export function createPublicSocket(exchangeId, {
