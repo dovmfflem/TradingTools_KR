@@ -189,13 +189,14 @@ class BinanceSpotRest:
                 url=f"{self.api_url}{path}",
                 headers={"X-MBX-APIKEY": self.api_key},
                 params=self._signed_params(params),
+                allow_redirects=False,
                 timeout=deadline_timeout(self.timeout_seconds, getattr(self, "request_deadline", None)),
             )
             try:
                 payload = response.json()
             except ValueError:
                 payload = {"raw": response.text}
-            if response.ok:
+            if response.ok and not 300 <= response.status_code < 400:
                 return payload
 
             error_code: int | None = None
@@ -205,11 +206,12 @@ class BinanceSpotRest:
                     error_code = int(raw_code) if raw_code is not None else None
                 except (TypeError, ValueError):
                     error_code = None
-            if error_code == -1021 and attempt == 0:
+            if error_code == -1021 and attempt == 0 and path != "/sapi/v1/capital/withdraw/apply":
                 self._sync_server_time_offset()
                 continue
+            detail = "" if path == "/sapi/v1/capital/withdraw/apply" else f": {payload}"
             raise BinanceSpotRestError(
-                f"{method} {path} failed (status={response.status_code}): {payload}",
+                f"{method} {path} failed (status={response.status_code}){detail}",
                 status_code=response.status_code, code=error_code,
             )
 
@@ -392,6 +394,7 @@ class BinanceSpotRest:
         withdraw_order_id: str | None = None,
         transaction_fee_flag: bool | None = None,
         name: str | None = None,
+        wallet_type: int | None = None,
     ) -> dict[str, Any]:
         data = self._request_signed(
             "POST",
@@ -404,6 +407,7 @@ class BinanceSpotRest:
                 "addressTag": address_tag,
                 "withdrawOrderId": withdraw_order_id,
                 "transactionFeeFlag": transaction_fee_flag,
+                "walletType": wallet_type,
                 "name": name,
             },
         )

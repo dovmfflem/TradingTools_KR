@@ -14,6 +14,10 @@ import requests
 class BybitSpotRestError(Exception):
     """Raised when a Bybit Spot REST API request fails."""
 
+    def __init__(self, message, *, code=None):
+        super().__init__(message)
+        self.code = code
+
 
 def _strip_comment(line: str) -> str:
     in_single = False
@@ -172,6 +176,7 @@ class BybitSpotRest:
                 params=params,
                 headers=headers,
                 timeout=self.timeout_seconds,
+                allow_redirects=False,
             )
         else:
             payload_str = json.dumps(body, separators=(",", ":"), ensure_ascii=True)
@@ -182,6 +187,7 @@ class BybitSpotRest:
                 headers=headers,
                 data=payload_str,
                 timeout=self.timeout_seconds,
+                allow_redirects=False,
             )
 
         try:
@@ -189,12 +195,13 @@ class BybitSpotRest:
         except ValueError:
             payload = {"raw": response.text}
 
-        if not response.ok:
+        if not response.ok or getattr(response, "is_redirect", False) is True:
             raise BybitSpotRestError(
-                f"{method} {path} failed (status={response.status_code}): {payload}"
+                f"{method} {path} failed (status={response.status_code})", code=response.status_code
             )
         if isinstance(payload, dict) and int(payload.get("retCode", 0)) != 0:
-            raise BybitSpotRestError(f"{method} {path} failed: {payload}")
+            code = int(payload["retCode"])
+            raise BybitSpotRestError(f"{method} {path} failed: {code}", code=code)
 
         return payload
 
