@@ -88,9 +88,17 @@ class BybitLinear:
         data = self._call("user/query-api")
         if not str(data.get("userID", "")).isdigit() or int(data["userID"]) <= 0:
             raise LinearError("INVALID_IDENTITY")
+        permissions = data.get("permissions") or {}
+        contract = permissions.get("ContractTrade")
+        wallet = permissions.get("Wallet")
+        writable = str(data.get("readOnly")) == "0"
         return {
             "uid": str(data["userID"]),
-            "readOnly": str(data.get("readOnly")) != "0",
+            "readOnly": not writable,
+            "canTrade": writable
+            and isinstance(contract, list)
+            and {"Order", "Position"}.issubset(contract),
+            "canTransfer": writable and isinstance(wallet, list) and "AccountTransfer" in wallet,
             "master": data.get("isMaster") is True,
         }
 
@@ -102,6 +110,24 @@ class BybitLinear:
 
     def positions(self):
         return self._pages("position/list", category="linear", settleCoin="USDT", limit=200)
+
+    def contract_position(self, symbol):
+        if not re.fullmatch(r"[A-Z0-9]{1,30}USDT", symbol):
+            raise ValueError("Invalid symbol")
+        return self._pages("position/list", category="linear", symbol=symbol)
+
+    def trade_account(self):
+        return self._call("account/info")
+
+    def funding_usdt(self):
+        result = self._call("asset/transfer/query-account-coin-balance", accountType="FUND", coin="USDT")
+        balance = result.get("balance") or {}
+        if result.get("accountType") != "FUND" or balance.get("coin") != "USDT":
+            raise LinearError("UNEXPECTED_FUND_ACCOUNT")
+        available = Decimal(str(balance["transferBalance"]))
+        if not available.is_finite() or available < 0:
+            raise LinearError("INVALID_FUND_BALANCE")
+        return available
 
     def open_orders(self):
         return self._pages("order/realtime", category="linear", settleCoin="USDT", openOnly=0, limit=50)
